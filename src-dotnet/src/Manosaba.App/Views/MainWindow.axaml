@@ -1,0 +1,223 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Manosaba.App.ViewModels"
+        x:Class="Manosaba.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="AI-Chan / Manosaba TextBox Studio v3"
+        Width="900"
+        Height="630"
+        MinWidth="800"
+        MinHeight="540"
+        Background="#13141C">
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+    <!-- 顶部极简标题栏 + 角色编辑器快捷按钮 -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="2,0,2,10">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="TextBox Studio" FontSize="18" FontWeight="Bold" Foreground="#F4F6FF" VerticalAlignment="Center" />
+        <Border Background="#26293B" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+          <TextBlock Text="v3 · Skia" FontSize="11" Foreground="#EA7EA8" FontWeight="SemiBold" />
+        </Border>
+      </StackPanel>
+
+      <ToggleSwitch Grid.Column="1"
+                    Content="热键总开关"
+                    IsChecked="{Binding GlobalEnabled}"
+                    VerticalAlignment="Center"
+                    Margin="0,0,14,0" />
+
+      <Button Grid.Column="2"
+              Classes="accent"
+              Content="角色自定义编辑器"
+              Click="OnOpenCharacterEditorClick"
+              VerticalAlignment="Center" />
+    </Grid>
+
+    <!-- 中部：双标签页（常规 / 高级设置 & AI） -->
+    <TabControl Grid.Row="1" Padding="0,8,0,0">
+      <!-- 标签页 1：常规极简主界面 -->
+      <TabItem Header="常规">
+        <Grid RowDefinitions="*,Auto,Auto" Margin="0,8,0,0">
+          <!-- 顶部满宽 3:1 实时预览舞台（* 行自适应高度，绝不挤掉下方输入框） -->
+          <Border Grid.Row="0" Classes="card" Padding="8">
+            <Border Background="#0D0E14" CornerRadius="8" ClipToBounds="True" MinHeight="180">
+              <Image Source="{Binding PreviewBitmap}"
+                     Stretch="Uniform"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+            </Border>
+          </Border>
+
+          <!-- 中行：角色 / 表情差分 / 背景 一行三列极简排版 -->
+          <Border Grid.Row="1" Classes="card" Margin="0,12,0,0" Padding="14,12">
+            <Grid ColumnDefinitions="*,*,*">
+              <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
+                <TextBlock Classes="section-title" Text="当前角色" />
+                <ComboBox ItemsSource="{Binding Characters}"
+                          SelectedItem="{Binding SelectedCharacter}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Spacing="4" Margin="5,0,5,0">
+                <TextBlock Classes="section-title" Text="表情差分" />
+                <ComboBox ItemsSource="{Binding Expressions}"
+                          SelectedItem="{Binding SelectedExpression}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Spacing="4" Margin="10,0,0,0">
+                <TextBlock Classes="section-title" Text="背景场景" />
+                <ComboBox ItemsSource="{Binding Backgrounds}"
+                          SelectedItem="{Binding SelectedBackground}"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding !UseSolidBackground}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 底行：实时台词测试 + 高频开关 -->
+          <Border Grid.Row="2" Classes="card" Margin="0,12,0,0" Padding="14,12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,16,0">
+                <TextBlock Classes="section-title" Text="实时台词预览（支持换行、[强调] / 【强调】 与 Emoji）" />
+                <TextBox Text="{Binding PreviewText, Mode=TwoWay}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="56"
+                         Watermark="输入台词实时预览..." />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Bottom">
+                <CheckBox Content="表情轮换" IsChecked="{Binding ExpressionRotationEnabled}" />
+                <CheckBox Content="背景轮换" IsChecked="{Binding BackgroundRotationEnabled}" />
+                <CheckBox Content="AI 情绪" IsChecked="{Binding SentimentMatchingEnabled}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- 标签页 2：高级设置、外观微调 & AI 情绪接口 -->
+      <TabItem Header="高级设置 &amp; AI">
+        <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
+          <!-- 左卡：发送与外观微调 -->
+          <Border Grid.Column="0" Classes="card" Margin="0,0,8,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="section-title" Text="发送与窗口控制" />
+                <ToggleSwitch Content="仅聊天软件白名单窗口触发" IsChecked="{Binding WhitelistEnabled}" />
+                <ToggleSwitch Content="自动粘贴图片" IsChecked="{Binding AutoPasteImage}" />
+                <ToggleSwitch Content="粘贴后自动按 Enter 发送" IsChecked="{Binding AutoSendEnter}" />
+                <ToggleSwitch Content="像素削减压缩（默认 40%）" IsChecked="{Binding PixelReductionEnabled}" />
+
+                <Grid ColumnDefinitions="*,*">
+                  <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,6,0">
+                    <TextBlock Classes="section-title" Text="剪切模式" />
+                    <ComboBox ItemsSource="{Binding CutModes}"
+                              SelectedItem="{Binding CutMode}"
+                              HorizontalAlignment="Stretch" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4" Margin="6,0,0,0">
+                    <TextBlock Classes="section-title" Text="表情情感筛选" />
+                    <ComboBox ItemsSource="{Binding EmotionFilters}"
+                              SelectedItem="{Binding SelectedEmotionFilter}"
+                              HorizontalAlignment="Stretch" />
+                  </StackPanel>
+                </Grid>
+
+                <Separator Background="#2B2E42" Height="1" />
+
+                <TextBlock Classes="section-title" Text="背景与字号微调" />
+                <Grid ColumnDefinitions="Auto,*">
+                  <ToggleSwitch Grid.Column="0" Content="纯色背景" IsChecked="{Binding UseSolidBackground}" Margin="0,0,12,0" />
+                  <TextBox Grid.Column="1"
+                           Text="{Binding SolidBackgroundHex, Mode=TwoWay}"
+                           IsEnabled="{Binding UseSolidBackground}"
+                           Watermark="#1E1F29" />
+                </Grid>
+
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="section-title"
+                             Text="{Binding FontSize, StringFormat='正文字号：{0:F0} px（默认 152，长文自动防溢出）'}" />
+                  <Slider Minimum="48"
+                          Maximum="220"
+                          Value="{Binding FontSize, Mode=TwoWay}"
+                          TickFrequency="4"
+                          IsSnapToTickEnabled="True" />
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+
+          <!-- 右卡：AI 情绪匹配接口配置 -->
+          <Border Grid.Column="1" Classes="card" Margin="8,0,0,0">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section-title" Text="AI 情绪分析接口（OpenAI / DeepSeek / Ollama / LM Studio）" />
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="Base URL" FontSize="12" Foreground="#C0CAF5" />
+                <TextBox Text="{Binding AiBaseUrl, Mode=TwoWay}"
+                         Watermark="如 https://api.deepseek.com/v1 或 http://localhost:11434/v1" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="API Key（本地模型可留空）" FontSize="12" Foreground="#C0CAF5" />
+                <TextBox Text="{Binding AiApiKey, Mode=TwoWay}"
+                         PasswordChar="•"
+                         Watermark="sk-..." />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="模型名称" FontSize="12" Foreground="#C0CAF5" />
+                <TextBox Text="{Binding AiModel, Mode=TwoWay}"
+                         Watermark="如 deepseek-chat / qwen2.5:7b" />
+              </StackPanel>
+
+              <Button Classes="accent"
+                      Content="测试连接并拉取模型"
+                      Command="{Binding TestAiConnectionCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+
+              <Border Background="#14151E" CornerRadius="8" Padding="10,8" BorderBrush="#2B2E42" BorderThickness="1">
+                <TextBlock Text="{Binding AiTestStatus}"
+                           FontSize="12"
+                           Foreground="#9AA5CE"
+                           TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+
+    <!-- 底部单行状态条 -->
+    <Border Grid.Row="2"
+            Margin="0,10,0,0"
+            Background="#171923"
+            BorderBrush="#26293B"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="12,7">
+      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#8B95B8" />
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+.vs/
+.vscode/
+config/v3_settings.json
+*.user
+*.suo

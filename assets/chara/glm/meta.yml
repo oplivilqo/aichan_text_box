@@ -1,0 +1,36 @@
+id: glm
+full_name: GLM
+emotion_count: 10
+offset:
+- -35
+- 228
+scale: 0.571
+font: font3
+name_color: '#111111'
+text:
+- text: G
+  font_size: 136
+  font_color: '#111111'
+- text: LM
+  font_size: 116
+  font_color: '#FFFFFF'
+emo:
+  平静:
+  - 1
+  - 2
+  开心:
+  - 3
+  - 4
+  喜爱:
+  - 5
+  - 6
+  无语:
+  - 7
+  困惑:
+  - 8
+  惊讶:
+  - 9
+  悲伤:
+  - 10
+namebox_overlay: glm_名字框.webp
+textbox_overlay: glm_文本框.webp

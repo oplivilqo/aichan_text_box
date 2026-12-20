@@ -1,0 +1,48 @@
+id: gemini
+full_name: Gemini
+emotion_count: 10
+offset:
+- -49
+- 284
+scale: 0.597
+font: font3
+name_color: '#E05A8A'
+text:
+- text: G
+  font_size: 132
+  font_colors:
+  - '#E05A8A'
+  - '#F5CA6E'
+  gradient_direction: horizontal
+- text: e
+  font_size: 94
+  font_colors:
+  - '#A66EE0'
+  - '#6882E6'
+  gradient_direction: vertical
+- text: mini
+  font_size: 94
+  font_color: '#FFFFFF'
+emo:
+  平静:
+  - 1
+  - 2
+  开心:
+  - 3
+  - 4
+  喜爱:
+  - 5
+  - 6
+  无语:
+  - 7
+  困惑:
+  - 8
+  惊讶:
+  - 9
+  悲伤:
+  - 10
+accent_colors:
+- '#E05A8A'
+- '#F5CA6E'
+namebox_overlay: gemini_名字框.webp
+textbox_overlay: gemini_文本框.webp

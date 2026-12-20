@@ -1,0 +1,39 @@
+id: gpt
+full_name: Chat GPT
+emotion_count: 10
+offset:
+- -28
+- 304
+scale: 0.595
+font: font3
+name_color: '#10A37F'
+text:
+- text: C
+  font_size: 120
+  font_color: '#FFFFFF'
+- text: 'hat '
+  font_size: 84
+  font_color: '#FFFFFF'
+- text: GPT
+  font_size: 96
+  font_color: '#10A37F'
+emo:
+  平静:
+  - 1
+  - 2
+  开心:
+  - 3
+  - 4
+  喜爱:
+  - 5
+  - 6
+  无语:
+  - 7
+  困惑:
+  - 8
+  惊讶:
+  - 9
+  悲伤:
+  - 10
+namebox_overlay: gpt_名字框.webp
+textbox_overlay: gpt_文本框.webp

@@ -1,0 +1,208 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Manosaba.App.ViewModels"
+        x:Class="Manosaba.App.Views.CharacterEditorWindow"
+        x:DataType="vm:CharacterEditorViewModel"
+        Title="可视化角色自定义编辑器"
+        Width="1220"
+        Height="780"
+        MinWidth="980"
+        MinHeight="640"
+        WindowStartupLocation="CenterOwner"
+        Background="#15161E">
+
+  <Grid ColumnDefinitions="390,*" Margin="18">
+    <!-- 左侧：基础信息 + 差分图与情绪标注 -->
+    <Border Grid.Column="0" Classes="card" Margin="0,0,16,0">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Text="角色自定义编辑器" FontSize="18" FontWeight="Bold" Foreground="#F2F4FF" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="新建空白角色" Command="{Binding StartNewCharacterCommand}" />
+          </Grid>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="section-title" Text="加载已有角色微调（可选）" />
+            <ComboBox ItemsSource="{Binding ExistingCharacters}"
+                      SelectedItem="{Binding SelectedExisting}"
+                      PlaceholderText="选择已有角色..."
+                      HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*">
+            <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,6,0">
+              <TextBlock Classes="section-title" Text="角色显示名字" />
+              <TextBox Text="{Binding FullName, Mode=TwoWay}" Watermark="如：AI娘" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4" Margin="6,0,0,0">
+              <TextBlock Classes="section-title" Text="文件夹 ID（可留空）" />
+              <TextBox Text="{Binding CharacterId, Mode=TwoWay}" Watermark="如：aichan" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="6">
+            <ToggleSwitch Content="自定义名字与强调字色（默认不选）"
+                          IsChecked="{Binding UseCustomNameColor}" />
+            <StackPanel Spacing="6" IsVisible="{Binding UseCustomNameColor}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="6"
+                        Background="{Binding NameColorBrush}"
+                        BorderBrush="#414868" BorderThickness="1"
+                        Margin="0,0,8,0" />
+                <TextBox Grid.Column="1" Text="{Binding NameColorHex, Mode=TwoWay}" Watermark="#FD91AF" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding PresetColors}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Content="{Binding .}"
+                            FontSize="11"
+                            Padding="6,3"
+                            Margin="0,0,4,4"
+                            Click="OnPresetColorClick" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+
+          <Separator Background="#2E3040" Height="1" />
+
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Grid.Column="0" Classes="section-title" Text="人物差分列表" VerticalAlignment="Center" Margin="0" />
+            <Button Grid.Column="1" Content="添加差分图" Click="OnAddExpressionImagesClick" Margin="0,0,6,0" />
+            <Button Grid.Column="2" Content="移除选中" Command="{Binding RemoveSelectedExpressionCommand}" />
+          </Grid>
+          <TextBlock Text="仅当差分多于 1 张时才可选情绪（默认不选）"
+                     FontSize="11"
+                     Foreground="#787C99" />
+        </StackPanel>
+
+        <!-- 差分列表 -->
+        <ListBox Grid.Row="1"
+                 Margin="0,8,0,10"
+                 ItemsSource="{Binding Expressions}"
+                 SelectedItem="{Binding SelectedExpression}"
+                 Background="#14151D"
+                 CornerRadius="8">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ExpressionDraftItem">
+              <Grid ColumnDefinitions="Auto,*,110" Margin="2">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Index, StringFormat='#{0}'}"
+                           FontWeight="SemiBold"
+                           Foreground="#7AA2F7"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding FileName}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+                <ComboBox Grid.Column="2"
+                          ItemsSource="{Binding EmotionOptions}"
+                          SelectedItem="{Binding SelectedEmotion}"
+                          IsEnabled="{Binding CanSelectEmotion}"
+                          HorizontalAlignment="Stretch" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Button Grid.Row="2"
+                Content="保存角色并立即生效"
+                Command="{Binding SaveCharacterCommand}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                FontWeight="SemiBold"
+                Padding="12,10" />
+      </Grid>
+    </Border>
+
+    <!-- 右侧：实时效果预览 + 裁剪 + 拉伸与位移 -->
+    <Grid Grid.Column="1" RowDefinitions="*,Auto,Auto">
+      <!-- 实时预览画布 -->
+      <Border Grid.Row="0" Classes="card" Padding="12">
+        <Grid RowDefinitions="*,Auto">
+          <Border Grid.Row="0" Background="#0F1016" CornerRadius="8" ClipToBounds="True">
+            <Image Source="{Binding PreviewBitmap}"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+          </Border>
+          <TextBox Grid.Row="1"
+                   Margin="0,10,0,0"
+                   Text="{Binding PreviewSampleText, Mode=TwoWay}"
+                   Watermark="输入预览台词查看实际大小与位置..." />
+        </Grid>
+      </Border>
+
+      <!-- 裁剪与拉伸位移调节区 -->
+      <Border Grid.Row="1" Classes="card" Margin="0,14,0,0">
+        <Grid ColumnDefinitions="*,*">
+          <!-- 左栏：位移与拉伸 -->
+          <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,12,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Classes="section-title" Text="位置与自由拉伸" VerticalAlignment="Center" Margin="0" />
+              <Button Grid.Column="1" Content="复位" Command="{Binding ResetTransformCommand}" Padding="8,2" FontSize="12" />
+            </Grid>
+
+            <CheckBox Content="锁定等比缩放（取消勾选可独立横向/纵向拉伸）"
+                      IsChecked="{Binding LockAspectRatio}" />
+
+            <TextBlock Text="{Binding ScaleX, StringFormat='横向拉伸 ScaleX：{0:F2}'}" FontSize="12" Foreground="#C0CAF5" />
+            <Slider Minimum="0.1" Maximum="2.5" Value="{Binding ScaleX, Mode=TwoWay}" />
+
+            <TextBlock Text="{Binding ScaleY, StringFormat='纵向拉伸 ScaleY：{0:F2}'}" FontSize="12" Foreground="#C0CAF5" />
+            <Slider Minimum="0.1" Maximum="2.5" Value="{Binding ScaleY, Mode=TwoWay}" />
+
+            <TextBlock Text="{Binding OffsetX, StringFormat='水平偏移 OffsetX：{0:F0} px'}" FontSize="12" Foreground="#C0CAF5" />
+            <Slider Minimum="-1200" Maximum="1200" Value="{Binding OffsetX, Mode=TwoWay}" />
+
+            <TextBlock Text="{Binding OffsetY, StringFormat='垂直偏移 OffsetY：{0:F0} px'}" FontSize="12" Foreground="#C0CAF5" />
+            <Slider Minimum="-1200" Maximum="2400" Value="{Binding OffsetY, Mode=TwoWay}" />
+          </StackPanel>
+
+          <!-- 右栏：人物裁剪 -->
+          <StackPanel Grid.Column="1" Spacing="8" Margin="12,0,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Classes="section-title" Text="截差分中人物（裁剪）" VerticalAlignment="Center" Margin="0" />
+              <Button Grid.Column="1" Content="重置裁剪" Command="{Binding ResetCropCommand}" Padding="8,2" FontSize="12" />
+            </Grid>
+
+            <ToggleSwitch Content="启用裁剪" IsChecked="{Binding EnableCrop}" />
+
+            <StackPanel Spacing="6" IsEnabled="{Binding EnableCrop}">
+              <TextBlock Text="{Binding CropLeftPct, StringFormat='左裁切：{0:F1}%'}" FontSize="12" Foreground="#C0CAF5" />
+              <Slider Minimum="0" Maximum="45" Value="{Binding CropLeftPct, Mode=TwoWay}" />
+
+              <TextBlock Text="{Binding CropRightPct, StringFormat='右裁切：{0:F1}%'}" FontSize="12" Foreground="#C0CAF5" />
+              <Slider Minimum="0" Maximum="45" Value="{Binding CropRightPct, Mode=TwoWay}" />
+
+              <TextBlock Text="{Binding CropTopPct, StringFormat='上裁切：{0:F1}%'}" FontSize="12" Foreground="#C0CAF5" />
+              <Slider Minimum="0" Maximum="45" Value="{Binding CropTopPct, Mode=TwoWay}" />
+
+              <TextBlock Text="{Binding CropBottomPct, StringFormat='下裁切：{0:F1}%'}" FontSize="12" Foreground="#C0CAF5" />
+              <Slider Minimum="0" Maximum="45" Value="{Binding CropBottomPct, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 状态栏 -->
+      <Border Grid.Row="2" Margin="0,12,0,0" Background="#1A1B26" BorderBrush="#2E3040" BorderThickness="1" CornerRadius="8" Padding="12,8">
+        <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#9AA5CE" />
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

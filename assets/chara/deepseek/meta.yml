@@ -1,0 +1,39 @@
+id: deepseek
+full_name: DeepSeek
+emotion_count: 10
+offset:
+- -50
+- 321
+scale: 0.605
+font: font3
+name_color: '#4D6BFE'
+text:
+- text: D
+  font_size: 124
+  font_color: '#4D6BFE'
+- text: eep
+  font_size: 84
+  font_color: '#4D6BFE'
+- text: Seek
+  font_size: 84
+  font_color: '#FFFFFF'
+emo:
+  平静:
+  - 1
+  - 2
+  开心:
+  - 3
+  - 4
+  喜爱:
+  - 5
+  - 6
+  无语:
+  - 7
+  困惑:
+  - 8
+  惊讶:
+  - 9
+  悲伤:
+  - 10
+namebox_overlay: deepseek_名字框.webp
+textbox_overlay: deepseek_文本框.webp

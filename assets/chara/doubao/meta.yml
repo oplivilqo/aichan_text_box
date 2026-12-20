@@ -1,0 +1,16 @@
+id: doubao
+full_name: 豆包
+emotion_count: 1
+offset:
+- -30
+- 347
+scale: 0.594
+font: font3
+name_color: '#DC2626'
+text:
+- text: 豆
+  font_size: 136
+  font_color: '#DC2626'
+- text: 包
+  font_size: 116
+  font_color: '#FFFFFF'
