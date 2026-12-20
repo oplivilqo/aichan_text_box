@@ -39,7 +39,11 @@
       <TabItem Header="常规">
         <Grid RowDefinitions="*,Auto,Auto" Margin="0,8,0,0">
           <!-- 顶部满宽 3:1 实时预览舞台（* 行自适应高度，绝不挤掉下方输入框） -->
-          <Border Grid.Row="0" Classes="card" Padding="8">
+          <Border x:Name="PreviewStage"
+                  Grid.Row="0"
+                  Classes="card"
+                  Padding="8"
+                  PointerWheelChanged="OnPreviewPointerWheelChanged">
             <Border Background="#0D0E14" CornerRadius="8" ClipToBounds="True" MinHeight="180">
               <Image Source="{Binding PreviewBitmap}"
                      Stretch="Uniform"
@@ -53,7 +57,8 @@
             <Grid ColumnDefinitions="*,*,*">
               <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
                 <TextBlock Classes="section-title" Text="当前角色" />
-                <ComboBox ItemsSource="{Binding Characters}"
+                <ComboBox x:Name="CharacterCombo"
+                          ItemsSource="{Binding Characters}"
                           SelectedItem="{Binding SelectedCharacter}"
                           HorizontalAlignment="Stretch">
                   <ComboBox.ItemTemplate>
@@ -66,7 +71,8 @@
 
               <StackPanel Grid.Column="1" Spacing="4" Margin="5,0,5,0">
                 <TextBlock Classes="section-title" Text="表情差分" />
-                <ComboBox ItemsSource="{Binding Expressions}"
+                <ComboBox x:Name="ExpressionCombo"
+                          ItemsSource="{Binding Expressions}"
                           SelectedItem="{Binding SelectedExpression}"
                           HorizontalAlignment="Stretch">
                   <ComboBox.ItemTemplate>
@@ -79,7 +85,8 @@
 
               <StackPanel Grid.Column="2" Spacing="4" Margin="10,0,0,0">
                 <TextBlock Classes="section-title" Text="背景场景" />
-                <ComboBox ItemsSource="{Binding Backgrounds}"
+                <ComboBox x:Name="BackgroundCombo"
+                          ItemsSource="{Binding Backgrounds}"
                           SelectedItem="{Binding SelectedBackground}"
                           HorizontalAlignment="Stretch"
                           IsEnabled="{Binding !UseSolidBackground}">
@@ -217,7 +224,10 @@
             BorderThickness="1"
             CornerRadius="8"
             Padding="12,7">
-      <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#8B95B8" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12" Foreground="#8B95B8" />
+        <TextBlock Grid.Column="1" Text="{Binding QuickSwitchHint}" FontSize="12" Foreground="#EA7EA8" Margin="12,0,0,0" />
+      </Grid>
     </Border>
   </Grid>
 </Window>

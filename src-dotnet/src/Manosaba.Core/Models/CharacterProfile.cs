@@ -138,4 +138,9 @@ public sealed class RenderRequest
     public float FontSize { get; set; } = 152f;
 
     public string DefaultAccentColorHex { get; set; } = "#EF4F54";
+
+    /// <summary>
+    /// 多强调色（如 Gemini 红/黄/紫/蓝）按括号段轮换时的起始颜色索引（默认每次启动从 0 开始）
+    /// </summary>
+    public int AccentColorStartIndex { get; set; }
 }

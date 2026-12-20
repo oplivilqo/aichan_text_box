@@ -2,9 +2,9 @@ id: gpt
 full_name: Chat GPT
 emotion_count: 10
 offset:
-- -28
-- 304
-scale: 0.595
+- -95
+- 406
+scale: 0.666
 font: font3
 name_color: '#10A37F'
 text:

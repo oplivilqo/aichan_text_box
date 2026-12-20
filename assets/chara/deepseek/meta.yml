@@ -2,9 +2,9 @@ id: deepseek
 full_name: DeepSeek
 emotion_count: 10
 offset:
-- -50
-- 321
-scale: 0.605
+- -79
+- 359
+scale: 0.641
 font: font3
 name_color: '#4D6BFE'
 text:

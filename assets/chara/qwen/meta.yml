@@ -2,9 +2,9 @@ id: qwen
 full_name: 千问
 emotion_count: 10
 offset:
-- -56
-- 301
-scale: 0.597
+- -148
+- 502
+scale: 0.707
 font: font3
 name_color: '#7C5CFF'
 text:

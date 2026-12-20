@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Globalization;
 using Manosaba.Core.Models;
 using YamlDotNet.Serialization;
 
@@ -29,9 +30,10 @@ public sealed partial class CharacterRepository
             return [];
         }
 
+        var zhComparer = StringComparer.Create(CultureInfo.GetCultureInfo("zh-CN"), ignoreCase: true);
         return Directory.EnumerateFiles(bgDir)
             .Where(IsSupportedImage)
-            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(p => Path.GetFileNameWithoutExtension(p), zhComparer)
             .ToList();
     }
 

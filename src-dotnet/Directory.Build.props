@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- GitHub repo uses SHA-256 object format, which Microsoft.Build.Tasks.Git does not support yet -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

@@ -2,9 +2,9 @@ id: kimi
 full_name: Kimi
 emotion_count: 10
 offset:
-- -42
-- 249
-scale: 0.574
+- -72
+- 359
+scale: 0.631
 font: font3
 name_color: '#38BDF8'
 text:

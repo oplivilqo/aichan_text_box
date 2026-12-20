@@ -44,5 +44,7 @@ emo:
 accent_colors:
 - '#E05A8A'
 - '#F5CA6E'
+- '#A66EE0'
+- '#6882E6'
 namebox_overlay: gemini_名字框.webp
 textbox_overlay: gemini_文本框.webp

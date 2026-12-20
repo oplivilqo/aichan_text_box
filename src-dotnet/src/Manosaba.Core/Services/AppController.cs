@@ -12,6 +12,9 @@ public sealed class AppController
     private readonly StyleRepository _styleRepository;
     private readonly ISentimentAnalyzer _sentimentAnalyzer;
     private readonly Random _random;
+    private int _accentColorCursor;
+
+    public int AccentColorCursor => _accentColorCursor;
 
     public AppSettings Settings { get; }
     public IReadOnlyList<CharacterProfile> Characters { get; private set; } = [];
@@ -320,8 +323,38 @@ public sealed class AppController
             }
         }
 
+        var accentStartIdx = _accentColorCursor;
+        if (character?.AccentColorsHex is { Count: >= 2 } accentColors)
+        {
+            var spanCount = CountEmphasisSpans(text);
+            if (spanCount > 0)
+            {
+                _accentColorCursor = (_accentColorCursor + spanCount) % accentColors.Count;
+            }
+        }
+
         NotifyStateChanged();
-        return (CreateRenderRequest(character, expression, bgPath, text, pastedImageBytes), note);
+        return (CreateRenderRequest(character, expression, bgPath, text, pastedImageBytes, accentStartIdx), note);
+    }
+
+    private static int CountEmphasisSpans(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        var count = 0;
+        var inSpan = false;
+        foreach (var ch in text)
+        {
+            if ((ch is '【' or '「' or '[') && !inSpan)
+            {
+                inSpan = true;
+                count++;
+            }
+            else if (ch is '】' or '」' or ']')
+            {
+                inSpan = false;
+            }
+        }
+        return count;
     }
 
     private RenderRequest CreateRenderRequest(
@@ -329,7 +362,8 @@ public sealed class AppController
         ExpressionEntry? expression,
         string? backgroundPath,
         string text,
-        byte[]? pastedImageBytes)
+        byte[]? pastedImageBytes,
+        int? accentColorStartIndex = null)
     {
         var style = CurrentStyle;
         var ratio = style?.AspectRatio ?? Settings.AspectRatio;
@@ -364,7 +398,8 @@ public sealed class AppController
             PastedImageBytes = pastedImageBytes,
             FontPath = _repository.ResolveFontPath(fontName),
             FontSize = effectiveFontSize,
-            DefaultAccentColorHex = style?.BracketColor ?? "#EF4F54"
+            DefaultAccentColorHex = style?.BracketColor ?? "#EF4F54",
+            AccentColorStartIndex = accentColorStartIndex ?? _accentColorCursor
         };
     }
 

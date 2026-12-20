@@ -252,4 +252,31 @@ public sealed class CoreAndRenderTests
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Gemini_AccentColorCursor_RotatesPerBracketSpanAcrossMessages()
+    {
+        var assets = AssetPathResolver.FindAssetsDirectory(AppContext.BaseDirectory);
+        var repo = new CharacterRepository(assets);
+        var controller = new AppController(repo);
+        controller.SelectCharacter("gemini");
+
+        Assert.Equal(4, controller.CurrentCharacter?.AccentColorsHex?.Count);
+        Assert.Equal(0, controller.AccentColorCursor);
+
+        // 第 1 条消息含 2 个括号段：起始 0（红）、第 2 段 1（黄），发完游标推进到 2（紫）
+        var (r1, _) = await controller.PrepareSendRequestAsync("我是【红色】也是[黄色]");
+        Assert.Equal(0, r1.AccentColorStartIndex);
+        Assert.Equal(2, controller.AccentColorCursor);
+
+        // 第 2 条消息含 1 个括号段：起始 2（紫），发完游标推进到 3（蓝）
+        var (r2, _) = await controller.PrepareSendRequestAsync("这次是【紫色】");
+        Assert.Equal(2, r2.AccentColorStartIndex);
+        Assert.Equal(3, controller.AccentColorCursor);
+
+        // 第 3 条消息含 1 个括号段：起始 3（蓝），发完回绕到 0（红）
+        var (r3, _) = await controller.PrepareSendRequestAsync("然后是[蓝色]");
+        Assert.Equal(3, r3.AccentColorStartIndex);
+        Assert.Equal(0, controller.AccentColorCursor);
+    }
 }

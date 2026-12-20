@@ -455,7 +455,7 @@ public sealed class SkiaTextboxRenderer : IDisposable
         canvas.DrawBitmap(bmp, new SKRect(left, top, left + w, top + h), paint);
     }
 
-    private sealed record RichToken(string Element, bool IsEmphasis, SKBitmap? EmojiBitmap);
+    private sealed record RichToken(string Element, bool IsEmphasis, int EmphasisGroupIndex, SKBitmap? EmojiBitmap);
 
     private void DrawAutoFitRichText(SKCanvas canvas, RenderRequest request, SKRect area)
     {
@@ -511,7 +511,7 @@ public sealed class SkiaTextboxRenderer : IDisposable
         var multiAccentColors = request.Character?.AccentColorsHex is { Count: >= 2 } acList
             ? acList.Select(h => ParseHexColor(h, accentColor)).ToArray()
             : null;
-        var multiAccentIndex = 0;
+        var accentStartIndex = Math.Max(0, request.AccentColorStartIndex);
 
         var textAlign = style?.TextAlign ?? "top-left";
         var totalBlockH = lines.Count * lineHeight;
@@ -547,8 +547,8 @@ public sealed class SkiaTextboxRenderer : IDisposable
                     bool useDarkOutline;
                     if (tok.IsEmphasis && multiAccentColors is not null)
                     {
-                        var altColor = multiAccentColors[multiAccentIndex % multiAccentColors.Length];
-                        multiAccentIndex++;
+                        var groupIdx = Math.Max(0, tok.EmphasisGroupIndex);
+                        var altColor = multiAccentColors[(accentStartIndex + groupIdx) % multiAccentColors.Length];
                         accentPaint.Color = altColor;
                         p = accentPaint;
                         useDarkOutline = IsDarkColor(altColor);
@@ -584,13 +584,19 @@ public sealed class SkiaTextboxRenderer : IDisposable
     {
         var list = new List<RichToken>();
         var inEmphasis = false;
+        var currentGroup = -1;
+        var nextGroup = 0;
         var enumerator = StringInfo.GetTextElementEnumerator(text);
 
         while (enumerator.MoveNext())
         {
             var el = enumerator.GetTextElement();
             if (el == "\r") continue;
-            if (el is "【" or "「" or "[") inEmphasis = true;
+            if (el is "【" or "「" or "[" && !inEmphasis)
+            {
+                inEmphasis = true;
+                currentGroup = nextGroup++;
+            }
 
             SKBitmap? emojiBmp = null;
             if (el != "\n" && !string.IsNullOrWhiteSpace(emojiDir) && IsPotentialEmoji(el))
@@ -598,9 +604,13 @@ public sealed class SkiaTextboxRenderer : IDisposable
                 emojiBmp = TryLoadEmojiBitmap(el, emojiDir);
             }
 
-            list.Add(new RichToken(el, inEmphasis, emojiBmp));
+            list.Add(new RichToken(el, inEmphasis, currentGroup, emojiBmp));
 
-            if (el is "】" or "」" or "]") inEmphasis = false;
+            if (el is "】" or "」" or "]")
+            {
+                inEmphasis = false;
+                currentGroup = -1;
+            }
         }
 
         return list;

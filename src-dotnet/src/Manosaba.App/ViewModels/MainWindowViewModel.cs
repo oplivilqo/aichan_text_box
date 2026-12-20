@@ -12,6 +12,13 @@ public sealed record CharacterOption(string Id, string DisplayName);
 public sealed record ExpressionOption(int ListIndex, string DisplayName);
 public sealed record BackgroundOption(int Index, string DisplayName);
 
+public enum QuickSwitchTarget
+{
+    Character,
+    Expression,
+    Background
+}
+
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly AppController _controller;
@@ -55,6 +62,48 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _previewText = "请输入文本[测试]";
     [ObservableProperty] private Bitmap? _previewBitmap;
     [ObservableProperty] private string _statusText = "就绪";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuickSwitchHint))]
+    private QuickSwitchTarget _activeQuickSwitchTarget = QuickSwitchTarget.Background;
+
+    public string QuickSwitchHint => ActiveQuickSwitchTarget switch
+    {
+        QuickSwitchTarget.Character => "快捷切换：角色（←/→ 或 预览图滚轮）",
+        QuickSwitchTarget.Expression => "快捷切换：表情（←/→ 或 预览图滚轮）",
+        _ => "快捷切换：背景（←/→ 或 预览图滚轮）"
+    };
+
+    public void StepActiveTarget(int delta)
+    {
+        if (delta == 0) return;
+        switch (ActiveQuickSwitchTarget)
+        {
+            case QuickSwitchTarget.Character when Characters.Count > 1:
+            {
+                var idx = SelectedCharacter is null ? 0 : Characters.IndexOf(SelectedCharacter);
+                if (idx < 0) idx = 0;
+                var next = ((idx + delta) % Characters.Count + Characters.Count) % Characters.Count;
+                SelectedCharacter = Characters[next];
+                break;
+            }
+            case QuickSwitchTarget.Expression when Expressions.Count > 1:
+            {
+                var idx = SelectedExpression is null ? 0 : Expressions.IndexOf(SelectedExpression);
+                if (idx < 0) idx = 0;
+                var next = ((idx + delta) % Expressions.Count + Expressions.Count) % Expressions.Count;
+                SelectedExpression = Expressions[next];
+                break;
+            }
+            case QuickSwitchTarget.Background when !UseSolidBackground && Backgrounds.Count > 1:
+            {
+                var idx = SelectedBackground is null ? 0 : Backgrounds.IndexOf(SelectedBackground);
+                if (idx < 0) idx = 0;
+                var next = ((idx + delta) % Backgrounds.Count + Backgrounds.Count) % Backgrounds.Count;
+                SelectedBackground = Backgrounds[next];
+                break;
+            }
+        }
+    }
 
     public MainWindowViewModel(
         AppController controller,

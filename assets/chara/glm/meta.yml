@@ -2,9 +2,9 @@ id: glm
 full_name: GLM
 emotion_count: 10
 offset:
-- -35
-- 228
-scale: 0.571
+- -218
+- 624
+scale: 0.79
 font: font3
 name_color: '#111111'
 text:

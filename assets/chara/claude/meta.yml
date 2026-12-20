@@ -2,9 +2,9 @@ id: claude
 full_name: 克劳德
 emotion_count: 10
 offset:
-- -60
-- 300
-scale: 0.602
+- -101
+- 490
+scale: 0.675
 font: font3
 name_color: '#D97757'
 text:
