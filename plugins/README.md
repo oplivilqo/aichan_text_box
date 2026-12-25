@@ -8,7 +8,7 @@ dotnet run --project src-dotnet/src/Manosaba.Server/Manosaba.Server.csproj
 ```
 启动后在浏览器打开 `http://127.0.0.1:5230/` 即可使用内嵌网页控制台（显眼配置 AI 情绪分析 + 实时预览）。
 
-## 2. REST API 速查（适用于养鱼插件 / SillyTavern / NoneBot / Koishi / 任意 HTTP 客户端）
+## 2. REST API 速查（适用于 DeepSeek Harness (DSH) / NoneBot / Koishi / 任意 HTTP 客户端）
 
 - **`GET /api/status`**：获取当前开关、角色列表、36 张带编号背景列表。
 - **`POST /api/command`**：执行控制指令（自动持久化至 `config/v3_settings.json`）：
