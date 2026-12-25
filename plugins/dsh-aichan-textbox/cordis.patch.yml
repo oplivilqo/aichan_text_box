@@ -1,0 +1,10 @@
+# ============================================================================
+# dsh-aichan-textbox —— DSH bundle patch
+# ============================================================================
+# 将 AI-Chan TextBox 插件挂载到 DSH Desktop / Web profile：
+#   本地安装：dsh plugin --profile desktop add link:<本目录绝对路径>
+# ============================================================================
+
+- insert:
+    - id: dsh-aichan-textbox
+      name: dsh-aichan-textbox

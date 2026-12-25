@@ -93,7 +93,7 @@ default:
     layer: 1
     name: 角色名称
     offset_x: 450
-    offset_y: -400
+    offset_y: -450
     overlay: 名字框.webp
     scale: 1.2
     type: namebox
@@ -124,10 +124,10 @@ default:
   shadow_offset_y: 0
   text_align: top-left
   text_color: '#FFFFFF'
-  textbox_height: 445
-  textbox_width: 1579
-  textbox_x: 760
-  textbox_y: 355
+  textbox_height: 530
+  textbox_width: 1670
+  textbox_x: 735
+  textbox_y: 298
   use_character_color: false
 安安举画板:
   aspect_ratio: '5:4'

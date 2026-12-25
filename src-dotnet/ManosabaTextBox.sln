@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Manosaba.Core.Tests", "test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Manosaba.Platform.Windows", "src\Manosaba.Platform.Windows\Manosaba.Platform.Windows.csproj", "{B3D53063-C58A-4EBE-AB1B-B243D9244F5A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Manosaba.Server", "src\Manosaba.Server\Manosaba.Server.csproj", "{030BA2B0-8795-4480-B090-A2932CA10768}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -85,6 +87,18 @@ Global
 		{B3D53063-C58A-4EBE-AB1B-B243D9244F5A}.Release|x64.Build.0 = Release|Any CPU
 		{B3D53063-C58A-4EBE-AB1B-B243D9244F5A}.Release|x86.ActiveCfg = Release|Any CPU
 		{B3D53063-C58A-4EBE-AB1B-B243D9244F5A}.Release|x86.Build.0 = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|x64.Build.0 = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Debug|x86.Build.0 = Debug|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|Any CPU.Build.0 = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|x64.ActiveCfg = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|x64.Build.0 = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|x86.ActiveCfg = Release|Any CPU
+		{030BA2B0-8795-4480-B090-A2932CA10768}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -95,5 +109,6 @@ Global
 		{114DE7A7-CFCC-484D-BB3E-B2B1D9445155} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{90D734DC-B323-418C-B61A-2C03B10D8F38} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{B3D53063-C58A-4EBE-AB1B-B243D9244F5A} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{030BA2B0-8795-4480-B090-A2932CA10768} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

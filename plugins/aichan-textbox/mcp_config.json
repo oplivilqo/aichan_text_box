@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "aichan-textbox": {
+      "command": "python",
+      "args": [
+        "C:\\Users\\oplivilqo\\.gemini\\config\\plugins\\aichan-textbox\\mcp_server.py"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "AICHAN_SERVER_URL": "http://127.0.0.1:5230",
+        "AICHAN_SERVER_EXE": "c:\\Users\\oplivilqo\\Desktop\\Manosaba TextBox\\aichan_text_box\\src-dotnet\\src\\Manosaba.Server\\bin\\Debug\\net9.0\\Manosaba.Server.exe"
+      }
+    }
+  }
+}

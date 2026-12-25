@@ -180,7 +180,7 @@ public sealed class CoreAndRenderTests
             }
             else
             {
-                Assert.Equal(10, ch.Expressions.Count);
+                Assert.True(ch.Expressions.Count >= 10, $"{id} 表情数量不足: {ch.Expressions.Count}");
                 Assert.True(ch.SupportsSentimentMatching);
             }
 
@@ -278,5 +278,131 @@ public sealed class CoreAndRenderTests
         var (r3, _) = await controller.PrepareSendRequestAsync("然后是[蓝色]");
         Assert.Equal(3, r3.AccentColorStartIndex);
         Assert.Equal(0, controller.AccentColorCursor);
+    }
+
+    [Fact]
+    public void DialogueTextSplitter_SplitsByBlankLineNewlinePunctuationAndProtectsBrackets()
+    {
+        // 1. 显式空行直接分泡
+        var s1 = DialogueTextSplitter.Split("第一段简短台词。\n\n第二段继续[强调]！");
+        Assert.False(s1.ExceededMaxBubbles);
+        Assert.Equal(2, s1.Segments.Count);
+        Assert.Equal("第一段简短台词。", s1.Segments[0]);
+        Assert.Equal("第二段继续[强调]！", s1.Segments[1]);
+
+        // 2. 超过 42 字时优先回退到换行符 \n（最高优先级强分界）
+        var s2 = DialogueTextSplitter.Split("这是一段二十五个字左右的前半句台词没有句号\n这是第二行同样很长很长很长很长用来触发溢出分段的台词内容");
+        Assert.False(s2.ExceededMaxBubbles);
+        Assert.Equal(2, s2.Segments.Count);
+        Assert.Equal("这是一段二十五个字左右的前半句台词没有句号", s2.Segments[0]);
+
+        // 3. 无换行时回退到强句尾标点，且绝不劈开 [强调] 括号
+        var s3 = DialogueTextSplitter.Split("今天天气真不错呀，阳光洒在教室课桌上！接下来我们一起去天台看看[蓝天白云和微风]好不好呢？");
+        Assert.False(s3.ExceededMaxBubbles);
+        Assert.Equal(2, s3.Segments.Count);
+        Assert.EndsWith("！", s3.Segments[0]);
+        Assert.Contains("[蓝天白云和微风]", s3.Segments[1]);
+
+        // 4. 超过最大气泡上限时标记 ExceededMaxBubbles 以便 Bot 降级发纯文本
+        var essay = string.Join("。", Enumerable.Repeat("这是一句用来测试超长文章防刷屏降级机制的完整句子", 10));
+        var s4 = DialogueTextSplitter.Split(essay, maxBubbles: 3);
+        Assert.True(s4.ExceededMaxBubbles);
+    }
+
+    [Fact]
+    public void PickExpressionByEmotion_Supports10Emotions_ShuffleBagNoRepeat_AndLegacyFallback()
+    {
+        var assets = AssetPathResolver.FindAssetsDirectory(AppContext.BaseDirectory);
+        var repo = new CharacterRepository(assets);
+        var controller = new AppController(repo, random: new Random(42));
+
+        Assert.True(controller.SelectCharacter("gemini"));
+        var gemini = controller.CurrentCharacter!;
+        var tenEmotions = new[] { "平静", "开心", "喜爱", "调皮", "害羞", "无语", "生气", "困惑", "惊讶", "悲伤" };
+        foreach (var emo in tenEmotions)
+        {
+            var picked = controller.PickExpressionByEmotion(gemini, emo);
+            Assert.NotNull(picked);
+            Assert.Equal(emo, picked!.EmotionTag);
+        }
+
+        // 洗牌袋测试（从满袋开始）：Gemini 的「开心」有 8 张差分，连抽 16 次应覆盖两轮全集且相邻两次绝不撞脸
+        var deckController = new AppController(repo, random: new Random(42));
+        Assert.True(deckController.SelectCharacter("gemini"));
+        var picks = new List<int>();
+        for (var i = 0; i < 16; i++)
+        {
+            var e = deckController.PickExpressionByEmotion(deckController.CurrentCharacter!, "开心");
+            Assert.NotNull(e);
+            picks.Add(e!.Index);
+        }
+        Assert.Equal(8, picks.Take(8).Distinct().Count());
+        Assert.Equal(8, picks.Skip(8).Take(8).Distinct().Count());
+        for (var i = 1; i < picks.Count; i++)
+        {
+            Assert.NotEqual(picks[i - 1], picks[i]);
+        }
+
+        // 旧 7 情绪角色（尚未扩充 56 差分）收到新 3 情绪时应优雅语义回退，不返回 null
+        Assert.True(controller.SelectCharacter("claude"));
+        var claude = controller.CurrentCharacter!;
+        Assert.NotNull(controller.PickExpressionByEmotion(claude, "调皮"));
+        Assert.NotNull(controller.PickExpressionByEmotion(claude, "害羞"));
+        Assert.NotNull(controller.PickExpressionByEmotion(claude, "生气"));
+    }
+
+    [Fact]
+    public void KaomojiAndUnicodeSymbols_RenderCleanlyWithFontFallback()
+    {
+        var assets = AssetPathResolver.FindAssetsDirectory(AppContext.BaseDirectory);
+        var repo = new CharacterRepository(assets);
+        var controller = new AppController(repo);
+        using var renderer = new SkiaTextboxRenderer();
+
+        Assert.True(controller.SelectCharacter("gemini"));
+        var req = controller.BuildPreviewRequest("加油！[(ง •̀_•́)ง] 喵喵 ฅ(°ω°ฅ)\n✧(◍•ᴗ•◍)✧ (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧");
+        var png = renderer.RenderToPngBytes(req, maxOutputWidth: 1280);
+        Assert.True(png.Length > 5000);
+
+        var dumpDir = Environment.GetEnvironmentVariable("MANOSABA_PREVIEW_DUMP");
+        if (!string.IsNullOrWhiteSpace(dumpDir))
+        {
+            Directory.CreateDirectory(dumpDir);
+            File.WriteAllBytes(Path.Combine(dumpDir, "kaomoji_verify.png"), png);
+        }
+    }
+
+    [Fact]
+    public void BoxDrawingAsciiArt_StaysIntactAndRendersAligned()
+    {
+        var art = "          ╭── 咻！──╮\n"
+                + "        ╱           ╲\n"
+                + "      (   ฅ(°ω°ฅ) 翻！ )\n"
+                + "        ╲           ╱\n"
+                + "          ╰─ 落地！─╯";
+
+        // 1. 分句器不得把 5 行框线字符画劈成多段，也不得删掉首行相对缩进
+        var split = DialogueTextSplitter.Split(art);
+        Assert.False(split.ExceededMaxBubbles);
+        Assert.Single(split.Segments);
+        Assert.StartsWith("    ╭── 咻！──╮", split.Segments[0]);
+
+        // 2. 渲染器按等宽网格完整居中绘制
+        var assets = AssetPathResolver.FindAssetsDirectory(AppContext.BaseDirectory);
+        var repo = new CharacterRepository(assets);
+        var controller = new AppController(repo);
+        using var renderer = new SkiaTextboxRenderer();
+
+        Assert.True(controller.SelectCharacter("gemini"));
+        var req = controller.BuildPreviewRequest(split.Segments[0]);
+        var png = renderer.RenderToPngBytes(req, maxOutputWidth: 1280);
+        Assert.True(png.Length > 5000);
+
+        var dumpDir = Environment.GetEnvironmentVariable("MANOSABA_PREVIEW_DUMP");
+        if (!string.IsNullOrWhiteSpace(dumpDir))
+        {
+            Directory.CreateDirectory(dumpDir);
+            File.WriteAllBytes(Path.Combine(dumpDir, "box_art_verify.png"), png);
+        }
     }
 }

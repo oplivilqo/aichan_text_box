@@ -34,6 +34,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<string> Styles { get; } = [];
     public ObservableCollection<string> AvailableAiModels { get; } = [];
     public IReadOnlyList<string> CutModes { get; } = ["全选剪切", "选中剪切", "整行剪切"];
+    public IReadOnlyList<string> OutputFormats { get; } = ["jpeg", "webp", "png"];
 
     [ObservableProperty] private CharacterOption? _selectedCharacter;
     [ObservableProperty] private string _selectedEmotionFilter = "全部";
@@ -53,6 +54,22 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _autoSendEnter;
     [ObservableProperty] private string _cutMode = "全选剪切";
     [ObservableProperty] private bool _pixelReductionEnabled;
+    [ObservableProperty] private string _outputFormat = "jpeg";
+    [ObservableProperty] private int _outputQuality = 85;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OutputResolutionText))]
+    private int _outputWidth = 959;
+
+    public string OutputResolutionText
+    {
+        get
+        {
+            var w = Math.Clamp(OutputWidth, 640, 2560);
+            var h = Math.Max(1, (int)Math.Round(w * 854.0 / 2560.0));
+            var pct = (int)Math.Round(w * 100.0 / 2560.0);
+            return $"输出分辨率：{w} × {h}（{pct}%，同比缩放）";
+        }
+    }
 
     [ObservableProperty] private string _aiBaseUrl = string.Empty;
     [ObservableProperty] private string _aiApiKey = string.Empty;
@@ -72,6 +89,14 @@ public partial class MainWindowViewModel : ObservableObject
         QuickSwitchTarget.Expression => "快捷切换：表情（←/→ 或 预览图滚轮）",
         _ => "快捷切换：背景（←/→ 或 预览图滚轮）"
     };
+
+    public bool NeedsAiSentimentWarning => !_controller.Settings.AiSentimentWarningAcknowledged;
+
+    public void AcknowledgeAiSentimentWarning()
+    {
+        _controller.Settings.AiSentimentWarningAcknowledged = true;
+        SaveSettings();
+    }
 
     public void StepActiveTarget(int delta)
     {
@@ -154,6 +179,9 @@ public partial class MainWindowViewModel : ObservableObject
             AutoSendEnter = s.AutoSendEnter;
             CutMode = s.CutMode;
             PixelReductionEnabled = s.PixelReductionEnabled;
+            OutputFormat = s.OutputFormat;
+            OutputQuality = s.OutputQuality;
+            OutputWidth = s.OutputWidth;
             SelectedStyleName = s.SelectedStyleName;
             FontSize = s.FontSize;
             UseSolidBackground = s.UseSolidBackground;
@@ -395,6 +423,27 @@ public partial class MainWindowViewModel : ObservableObject
         SaveSettings();
     }
 
+    partial void OnOutputFormatChanged(string value)
+    {
+        if (_suppressUpdates || string.IsNullOrWhiteSpace(value)) return;
+        _controller.ConfigureCompression(format: value);
+        SaveSettings();
+    }
+
+    partial void OnOutputQualityChanged(int value)
+    {
+        if (_suppressUpdates) return;
+        _controller.ConfigureCompression(quality: value);
+        SaveSettings();
+    }
+
+    partial void OnOutputWidthChanged(int value)
+    {
+        if (_suppressUpdates) return;
+        _controller.ConfigureCompression(outputWidth: value);
+        SaveSettings();
+    }
+
     partial void OnAiBaseUrlChanged(string value)
     {
         if (_suppressUpdates) return;
@@ -455,7 +504,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var sw = Stopwatch.StartNew();
         var request = _controller.BuildPreviewRequest(PreviewText);
-        var pngBytes = _renderer.RenderToPngBytes(request, maxOutputWidth: 1280);
+        var pngBytes = _renderer.RenderToPngBytes(request, maxOutputWidth: 1920);
         sw.Stop();
 
         using var ms = new MemoryStream(pngBytes);

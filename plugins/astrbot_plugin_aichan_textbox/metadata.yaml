@@ -1,0 +1,5 @@
+name: astrbot_plugin_aichan_textbox
+desc: AI-Chan TextBox 对话框出图插件：将 AI 娘回复自动渲染为 Galgame 文本框图片，支持群聊指令控制角色、情绪判断、表情/背景轮换与切换背景。
+version: 1.0.0
+author: oplivilqo
+repo: https://github.com/oplivilqo/aichan_text_box

@@ -5,3 +5,7 @@
 config/v3_settings.json
 *.user
 *.suo
+plugins/**/_window_states.json
+**/__pycache__/
+release/
+*.lnk

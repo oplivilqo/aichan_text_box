@@ -9,6 +9,7 @@ public sealed partial class Win32ClipboardService
 {
     private const uint CF_DIB = 8;
     private const uint CF_UNICODETEXT = 13;
+    private const uint CF_HDROP = 15;
     private const uint GMEM_MOVEABLE = 0x0002;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -81,7 +82,7 @@ public sealed partial class Win32ClipboardService
         if (!TryOpenClipboard()) return false;
         try
         {
-            return IsClipboardFormatAvailable(CF_DIB);
+            return IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_HDROP);
         }
         finally
         {
@@ -203,6 +204,67 @@ public sealed partial class Win32ClipboardService
             }
 
             // 写入 Windows 10/11 官方剪贴板历史排除标记，阻止生成的图片进入 Win+V 与云剪贴板
+            SetClipboardExclusionMarkers();
+            return true;
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
+
+    /// <summary>
+    /// 以 CF_HDROP 文件剪贴板格式写入已编码的图片文件（如 .jpg / .webp），
+    /// 让 QQ / 微信直接按原编码与实际压缩体积发送，避免把 CF_DIB 位图重新编码成超大 PNG。
+    /// </summary>
+    public bool SetImageFileDrop(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) return false;
+
+        // DROPFILES 固定 20 字节头（pFiles=20, pt.x=0, pt.y=0, fNC=0, fWide=1）+ 双空结尾 UTF-16LE 路径
+        const int headerSize = 20;
+        var pathBytes = Encoding.Unicode.GetBytes(filePath + "\0\0");
+        var totalSize = headerSize + pathBytes.Length;
+
+        var hGlobal = GlobalAlloc(GMEM_MOVEABLE, (nuint)totalSize);
+        if (hGlobal == nint.Zero) return false;
+
+        var ptr = GlobalLock(hGlobal);
+        if (ptr == nint.Zero)
+        {
+            GlobalFree(hGlobal);
+            return false;
+        }
+
+        try
+        {
+            Marshal.WriteInt32(ptr, 0, headerSize); // pFiles
+            Marshal.WriteInt32(ptr, 4, 0);          // pt.x
+            Marshal.WriteInt32(ptr, 8, 0);          // pt.y
+            Marshal.WriteInt32(ptr, 12, 0);         // fNC
+            Marshal.WriteInt32(ptr, 16, 1);         // fWide = TRUE (Unicode)
+            Marshal.Copy(pathBytes, 0, ptr + headerSize, pathBytes.Length);
+        }
+        finally
+        {
+            GlobalUnlock(hGlobal);
+        }
+
+        if (!TryOpenClipboard())
+        {
+            GlobalFree(hGlobal);
+            return false;
+        }
+
+        try
+        {
+            EmptyClipboard();
+            if (SetClipboardData(CF_HDROP, hGlobal) == nint.Zero)
+            {
+                GlobalFree(hGlobal);
+                return false;
+            }
+
             SetClipboardExclusionMarkers();
             return true;
         }

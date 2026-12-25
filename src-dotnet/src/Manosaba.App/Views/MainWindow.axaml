@@ -1,9 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Manosaba.App.ViewModels"
+        xmlns:conv="using:Manosaba.App.Converters"
         x:Class="Manosaba.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="AI-Chan / Manosaba TextBox Studio v3"
+        Title="AI-Chan TextBox Studio"
+        Icon="avares://Manosaba.App/Assets/icon.ico"
         Width="900"
         Height="630"
         MinWidth="800"
@@ -115,104 +117,181 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Bottom">
                 <CheckBox Content="表情轮换" IsChecked="{Binding ExpressionRotationEnabled}" />
                 <CheckBox Content="背景轮换" IsChecked="{Binding BackgroundRotationEnabled}" />
-                <CheckBox Content="AI 情绪" IsChecked="{Binding SentimentMatchingEnabled}" />
               </StackPanel>
             </Grid>
           </Border>
         </Grid>
       </TabItem>
 
-      <!-- 标签页 2：高级设置、外观微调 & AI 情绪接口 -->
-      <TabItem Header="高级设置 &amp; AI">
-        <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
-          <!-- 左卡：发送与外观微调 -->
-          <Border Grid.Column="0" Classes="card" Margin="0,0,8,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel Spacing="12">
-                <TextBlock Classes="section-title" Text="发送与窗口控制" />
-                <ToggleSwitch Content="仅聊天软件白名单窗口触发" IsChecked="{Binding WhitelistEnabled}" />
-                <ToggleSwitch Content="自动粘贴图片" IsChecked="{Binding AutoPasteImage}" />
-                <ToggleSwitch Content="粘贴后自动按 Enter 发送" IsChecked="{Binding AutoSendEnter}" />
-                <ToggleSwitch Content="像素削减压缩（默认 40%）" IsChecked="{Binding PixelReductionEnabled}" />
+      <!-- 标签页 2：高级设置（AI 配置收拢至最底部，默认折叠） -->
+      <TabItem Header="高级设置">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,*">
+              <!-- 左卡：发送与窗口控制 -->
+              <Border Grid.Column="0" Classes="card" Margin="0,0,8,0">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="section-title" Text="发送与窗口控制" />
+                  <ToggleSwitch Content="仅聊天软件白名单窗口触发" IsChecked="{Binding WhitelistEnabled}" />
+                  <ToggleSwitch Content="自动粘贴图片" IsChecked="{Binding AutoPasteImage}" />
+                  <ToggleSwitch Content="粘贴后自动按 Enter 发送" IsChecked="{Binding AutoSendEnter}" />
+                  <ToggleSwitch Content="像素削减压缩（默认 40%）" IsChecked="{Binding PixelReductionEnabled}" />
 
-                <Grid ColumnDefinitions="*,*">
-                  <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,6,0">
+                  <StackPanel Spacing="4">
                     <TextBlock Classes="section-title" Text="剪切模式" />
                     <ComboBox ItemsSource="{Binding CutModes}"
                               SelectedItem="{Binding CutMode}"
                               HorizontalAlignment="Stretch" />
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="4" Margin="6,0,0,0">
+                </StackPanel>
+              </Border>
+
+              <!-- 右卡：背景、表情筛选与字号微调 -->
+              <Border Grid.Column="1" Classes="card" Margin="8,0,0,0">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="section-title" Text="背景、表情筛选与字号微调" />
+
+                  <StackPanel Spacing="4">
                     <TextBlock Classes="section-title" Text="表情情感筛选" />
                     <ComboBox ItemsSource="{Binding EmotionFilters}"
                               SelectedItem="{Binding SelectedEmotionFilter}"
                               HorizontalAlignment="Stretch" />
                   </StackPanel>
-                </Grid>
 
-                <Separator Background="#2B2E42" Height="1" />
+                  <Separator Background="#2B2E42" Height="1" />
 
-                <TextBlock Classes="section-title" Text="背景与字号微调" />
-                <Grid ColumnDefinitions="Auto,*">
-                  <ToggleSwitch Grid.Column="0" Content="纯色背景" IsChecked="{Binding UseSolidBackground}" Margin="0,0,12,0" />
-                  <TextBox Grid.Column="1"
-                           Text="{Binding SolidBackgroundHex, Mode=TwoWay}"
-                           IsEnabled="{Binding UseSolidBackground}"
-                           Watermark="#1E1F29" />
-                </Grid>
+                  <Grid ColumnDefinitions="Auto,*">
+                    <ToggleSwitch Grid.Column="0" Content="纯色背景" IsChecked="{Binding UseSolidBackground}" Margin="0,0,12,0" />
+                    <TextBox Grid.Column="1"
+                             Text="{Binding SolidBackgroundHex, Mode=TwoWay}"
+                             IsEnabled="{Binding UseSolidBackground}"
+                             Watermark="#1E1F29" />
+                  </Grid>
 
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="section-title"
-                             Text="{Binding FontSize, StringFormat='正文字号：{0:F0} px（默认 152，长文自动防溢出）'}" />
-                  <Slider Minimum="48"
-                          Maximum="220"
-                          Value="{Binding FontSize, Mode=TwoWay}"
-                          TickFrequency="4"
-                          IsSnapToTickEnabled="True" />
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="section-title"
+                               Text="{Binding FontSize, StringFormat='正文字号：{0:F0} px（默认 152，长文自动防溢出）'}" />
+                    <Slider Minimum="48"
+                            Maximum="220"
+                            Value="{Binding FontSize, Mode=TwoWay}"
+                            TickFrequency="4"
+                            IsSnapToTickEnabled="True" />
+                  </StackPanel>
+
+                  <Separator Background="#2B2E42" Height="1" />
+
+                  <TextBlock Classes="section-title" Text="输出压缩与等比分辨率（GUI &amp; 插件共享）" />
+
+                  <Grid ColumnDefinitions="Auto,*">
+                    <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,12,0" Width="110">
+                      <TextBlock Text="输出格式" FontSize="12" Foreground="#C0CAF5" />
+                      <ComboBox ItemsSource="{Binding OutputFormats}"
+                                SelectedItem="{Binding OutputFormat}"
+                                HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <Grid ColumnDefinitions="*,124">
+                        <TextBlock Grid.Column="0"
+                                   Text="画质质量 (q)"
+                                   FontSize="12"
+                                   Foreground="#C0CAF5"
+                                   VerticalAlignment="Center" />
+                        <NumericUpDown Grid.Column="1"
+                                       Minimum="40"
+                                       Maximum="100"
+                                       Increment="1"
+                                       FormatString="0"
+                                       Value="{Binding OutputQuality, Mode=TwoWay, Converter={x:Static conv:NumericDecimalConverter.Instance}}" />
+                      </Grid>
+                      <Slider Minimum="40"
+                              Maximum="100"
+                              Value="{Binding OutputQuality, Mode=TwoWay}"
+                              TickFrequency="1"
+                              IsSnapToTickEnabled="True" />
+                    </StackPanel>
+                  </Grid>
+
+                  <StackPanel Spacing="2">
+                    <Grid ColumnDefinitions="*,136">
+                      <TextBlock Grid.Column="0"
+                                 Text="{Binding OutputResolutionText}"
+                                 FontSize="12"
+                                 Foreground="#C0CAF5"
+                                 VerticalAlignment="Center" />
+                      <NumericUpDown Grid.Column="1"
+                                     Minimum="640"
+                                     Maximum="2560"
+                                     Increment="10"
+                                     FormatString="0"
+                                     Value="{Binding OutputWidth, Mode=TwoWay, Converter={x:Static conv:NumericDecimalConverter.Instance}}" />
+                    </Grid>
+                    <Slider Minimum="640"
+                            Maximum="2560"
+                            Value="{Binding OutputWidth, Mode=TwoWay}"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True" />
+                  </StackPanel>
                 </StackPanel>
-              </StackPanel>
-            </ScrollViewer>
-          </Border>
-
-          <!-- 右卡：AI 情绪匹配接口配置 -->
-          <Border Grid.Column="1" Classes="card" Margin="8,0,0,0">
-            <StackPanel Spacing="12">
-              <TextBlock Classes="section-title" Text="AI 情绪分析接口（OpenAI / DeepSeek / Ollama / LM Studio）" />
-
-              <StackPanel Spacing="4">
-                <TextBlock Text="Base URL" FontSize="12" Foreground="#C0CAF5" />
-                <TextBox Text="{Binding AiBaseUrl, Mode=TwoWay}"
-                         Watermark="如 https://api.deepseek.com/v1 或 http://localhost:11434/v1" />
-              </StackPanel>
-
-              <StackPanel Spacing="4">
-                <TextBlock Text="API Key（本地模型可留空）" FontSize="12" Foreground="#C0CAF5" />
-                <TextBox Text="{Binding AiApiKey, Mode=TwoWay}"
-                         PasswordChar="•"
-                         Watermark="sk-..." />
-              </StackPanel>
-
-              <StackPanel Spacing="4">
-                <TextBlock Text="模型名称" FontSize="12" Foreground="#C0CAF5" />
-                <TextBox Text="{Binding AiModel, Mode=TwoWay}"
-                         Watermark="如 deepseek-chat / qwen2.5:7b" />
-              </StackPanel>
-
-              <Button Classes="accent"
-                      Content="测试连接并拉取模型"
-                      Command="{Binding TestAiConnectionCommand}"
-                      HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Center" />
-
-              <Border Background="#14151E" CornerRadius="8" Padding="10,8" BorderBrush="#2B2E42" BorderThickness="1">
-                <TextBlock Text="{Binding AiTestStatus}"
-                           FontSize="12"
-                           Foreground="#9AA5CE"
-                           TextWrapping="Wrap" />
               </Border>
-            </StackPanel>
-          </Border>
-        </Grid>
+            </Grid>
+
+            <!-- 最底部：AI 情绪分析与接口配置（默认折叠，首次手动开启弹出延迟提醒；插件可通过 CommandRouter 直接开启） -->
+            <Border Classes="card" Padding="10,8">
+              <Expander Header="AI 情绪分析与接口配置（仅建议 AI 对话 / Bot 插件使用）"
+                        IsExpanded="False"
+                        HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,10,0,2">
+                  <Border Background="#2A2029" BorderBrush="#6E3B52" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                    <TextBlock Text="提示：开启 AI 情绪分析后每次发图会额外请求模型接口，将明显增加出图延迟。日常手动聊天建议关闭，仅推荐在 AI 对话或 Bot 插件场景下启用。"
+                               FontSize="12"
+                               Foreground="#F3C6D6"
+                               TextWrapping="Wrap" />
+                  </Border>
+
+                  <ToggleSwitch x:Name="AiSentimentToggle"
+                                Content="启用 AI 情绪分析"
+                                IsChecked="{Binding SentimentMatchingEnabled}" />
+
+                  <Grid ColumnDefinitions="*,*,*">
+                    <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,8,0">
+                      <TextBlock Text="Base URL" FontSize="12" Foreground="#C0CAF5" />
+                      <TextBox Text="{Binding AiBaseUrl, Mode=TwoWay}"
+                               Watermark="https://api.deepseek.com/v1" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="4" Margin="4,0,4,0">
+                      <TextBlock Text="API Key（本地可留空）" FontSize="12" Foreground="#C0CAF5" />
+                      <TextBox Text="{Binding AiApiKey, Mode=TwoWay}"
+                               PasswordChar="•"
+                               Watermark="sk-..." />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Spacing="4" Margin="8,0,0,0">
+                      <TextBlock Text="模型名称" FontSize="12" Foreground="#C0CAF5" />
+                      <TextBox Text="{Binding AiModel, Mode=TwoWay}"
+                               Watermark="deepseek-chat / qwen2.5:7b" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Button Grid.Column="0"
+                            Classes="accent"
+                            Content="测试连接并拉取模型"
+                            Command="{Binding TestAiConnectionCommand}"
+                            Margin="0,0,12,0" />
+                    <Border Grid.Column="1" Background="#14151E" CornerRadius="8" Padding="10,8" BorderBrush="#2B2E42" BorderThickness="1">
+                      <TextBlock Text="{Binding AiTestStatus}"
+                                 FontSize="12"
+                                 Foreground="#9AA5CE"
+                                 TextWrapping="Wrap" />
+                    </Border>
+                  </Grid>
+                </StackPanel>
+              </Expander>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
 

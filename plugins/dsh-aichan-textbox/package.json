@@ -1,0 +1,35 @@
+{
+  "name": "dsh-aichan-textbox",
+  "version": "1.0.0",
+  "description": "AI-Chan TextBox for DeepSeek Harness (DSH)：QQ 聊天 Galgame 文本框附加插件（需搭配任意 DSH QQ 聊天插件使用），支持 8 位 AI 娘、10 情绪洗牌袋轮换、35 张背景、多段拼图与可视化设置面板。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "qq",
+    "galgame",
+    "textbox",
+    "aichan"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "bin": {
+    "aichan-dsh-render": "bin/render-cli.mjs"
+  },
+  "icon": "./icon.png",
+  "files": [
+    "lib",
+    "bin",
+    "assets",
+    "skills",
+    "icon.png",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}

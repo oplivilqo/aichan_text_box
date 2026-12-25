@@ -129,8 +129,10 @@ public sealed class AutoSendWorkflow
             // 2) 纯文本 或 图文混合（先用文字合成文本框，若有原图则紧接着补发原图，不吞图）
             var (request, note) = await _controller.PrepareSendRequestAsync(text, pastedImageBytes: null, ct);
 
-            int? maxWidth = null;
-            if (_controller.Settings.PixelReductionEnabled)
+            int? maxWidth = _controller.Settings.OutputWidth is >= 640 and < 2560
+                ? _controller.Settings.OutputWidth
+                : null;
+            if (maxWidth is null && _controller.Settings.PixelReductionEnabled)
             {
                 var ratio = Math.Clamp(_controller.Settings.PixelReductionRatio, 0, 80);
                 var keep = (100 - ratio) / 100f;
@@ -138,10 +140,35 @@ public sealed class AutoSendWorkflow
             }
 
             var renderSw = Stopwatch.StartNew();
-            var (pixels, w, h) = _renderer.RenderToBgra32(request, maxOutputWidth: maxWidth);
-            renderSw.Stop();
+            var fmt = (_controller.Settings.OutputFormat ?? "jpeg").Trim().ToLowerInvariant();
+            var quality = _controller.Settings.OutputQuality;
+            bool clipboardOk;
+            int w, h;
 
-            if (!_clipboardService.SetBgra32Image(pixels, w, h))
+            if (fmt is "jpeg" or "jpg" or "webp")
+            {
+                var encoded = _renderer.RenderToEncodedBytes(request, fmt, quality, maxOutputWidth: maxWidth);
+                renderSw.Stop();
+                w = encoded.Width;
+                h = encoded.Height;
+
+                var tempDir = Path.Combine(Path.GetTempPath(), "aichan_textbox_send");
+                Directory.CreateDirectory(tempDir);
+                CleanupOldTempImages(tempDir);
+                var tempFile = Path.Combine(tempDir, $"tb_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.{encoded.Extension}");
+                await File.WriteAllBytesAsync(tempFile, encoded.Bytes, ct);
+                clipboardOk = _clipboardService.SetImageFileDrop(tempFile);
+            }
+            else
+            {
+                var bgra = _renderer.RenderToBgra32(request, maxOutputWidth: maxWidth);
+                renderSw.Stop();
+                w = bgra.Width;
+                h = bgra.Height;
+                clipboardOk = _clipboardService.SetBgra32Image(bgra.Pixels, w, h);
+            }
+
+            if (!clipboardOk)
             {
                 StatusChanged?.Invoke("写入剪贴板图像失败");
                 return;
@@ -224,5 +251,24 @@ public sealed class AutoSendWorkflow
                 // 后台清理静默兜底
             }
         });
+    }
+
+    private static void CleanupOldTempImages(string tempDir)
+    {
+        try
+        {
+            var cutoff = DateTime.UtcNow.AddSeconds(-60);
+            foreach (var file in Directory.EnumerateFiles(tempDir, "tb_*.*"))
+            {
+                if (File.GetLastWriteTimeUtc(file) < cutoff)
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+        catch
+        {
+            // 静默忽略正在被聊天软件读取的文件
+        }
     }
 }

@@ -11,7 +11,14 @@ public sealed class AppSettings
 
     public bool ExpressionRotationEnabled { get; set; } = true;
 
+    public bool MergeBatchImages { get; set; } = false;
+
     public bool SentimentMatchingEnabled { get; set; } = false;
+
+    /// <summary>
+    /// 桌面端首次手动开启 AI 情绪分析时的延迟警告是否已确认（插件/Bot 接口调用不受此弹窗限制）
+    /// </summary>
+    public bool AiSentimentWarningAcknowledged { get; set; } = false;
 
     /// <summary>
     /// 原版双开关：自动粘贴图片 / 自动回车发送
@@ -31,6 +38,15 @@ public sealed class AppSettings
     public bool PixelReductionEnabled { get; set; } = true;
 
     public int PixelReductionRatio { get; set; } = 40;
+
+    /// <summary>
+    /// 统一输出压缩与等比分辨率设置（长宽比固定跟随画布，仅同比缩放）
+    /// </summary>
+    public string OutputFormat { get; set; } = "jpeg";
+
+    public int OutputQuality { get; set; } = 85;
+
+    public int OutputWidth { get; set; } = 959;
 
     public bool WhitelistEnabled { get; set; } = true;
 

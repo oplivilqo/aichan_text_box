@@ -1,0 +1,14 @@
+{
+  "name": "aichan-textbox",
+  "displayName": "AI-Chan TextBox",
+  "version": "1.0.0",
+  "author": "oplivilqo",
+  "repository": "https://github.com/oplivilqo/aichan_text_box",
+  "description": "AI 娘 Galgame 对话文本框渲染与控制插件：按需生成带角色表情差分、强调色与阳光背景的对话图，支持切换角色、背景、画质与情绪。",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "用 Gemini 猫猫开心的表情生成一张文本框图：今天代码一次通过！",
+    "查看当前 AI-Chan TextBox 状态和可用背景列表",
+    "把角色切到克劳德，换第 5 张背景并生成一张对话图"
+  ]
+}

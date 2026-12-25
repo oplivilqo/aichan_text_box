@@ -1,0 +1,148 @@
+{
+  "server_url": {
+    "description": "AiChan.Server 渲染服务地址",
+    "type": "string",
+    "default": "http://127.0.0.1:5230",
+    "hint": "需要 AiChan.Server 在线（默认监听 127.0.0.1:5230）"
+  },
+  "auto_start_server": {
+    "description": "启用时自动拉起本地渲染进程",
+    "type": "bool",
+    "default": true,
+    "hint": "若 127.0.0.1:5230 未运行，自动静默启动本地 Manosaba.Server.exe（无需手动开终端）"
+  },
+  "server_exe_path": {
+    "description": "渲染服务端路径（留空自动查找）",
+    "type": "string",
+    "default": "",
+    "hint": "可选：手动指定 Manosaba.Server.exe 或 .csproj 路径；留空会自动沿仓库目录查找"
+  },
+  "enabled": {
+    "description": "启用自动转文本框出图（总开关）",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭后与正常使用完全无任何区别；可通过 /aichan 开 或 /aichan 关 随时切换"
+  },
+  "default_character": {
+    "description": "默认 AI 娘角色",
+    "type": "string",
+    "default": "auto（首次自动按当前对话模型匹配）",
+    "options": [
+      "auto（首次自动按当前对话模型匹配）",
+      "gemini",
+      "claude",
+      "deepseek",
+      "gpt",
+      "kimi",
+      "qwen",
+      "glm",
+      "doubao"
+    ]
+  },
+  "background_rotation": {
+    "description": "开启背景轮换",
+    "type": "bool",
+    "default": true
+  },
+  "expression_rotation": {
+    "description": "开启表情轮换（未匹配到情绪标签时生效）",
+    "type": "bool",
+    "default": true
+  },
+  "output_format": {
+    "description": "输出图片格式",
+    "type": "string",
+    "default": "jpeg",
+    "options": ["jpeg", "webp", "png"],
+    "hint": "推荐 jpeg（959x320 仅约 80~95KB）"
+  },
+  "output_quality": {
+    "description": "压缩画质质量 (q，范围 40~100)",
+    "type": "int",
+    "default": 85,
+    "hint": "JPEG / WebP 压缩质量"
+  },
+  "output_width": {
+    "description": "输出分辨率宽度（640~2560，长宽比固定 3:1 同比缩放）",
+    "type": "int",
+    "default": 959,
+    "hint": "高度自动按 3:1 同比计算（默认 959->320，1920->640，2560->854）"
+  },
+  "max_units_per_bubble": {
+    "description": "单张文本框等效字数上限（默认 42，对应 152px 满字号 3 行）",
+    "type": "int",
+    "default": 42,
+    "hint": "超过该字数时会在换行符/句尾标点处自动拆成多张图"
+  },
+  "max_bubbles": {
+    "description": "单次回复最多连续发送的文本框图片数",
+    "type": "int",
+    "default": 4,
+    "hint": "若长文拆分后超过此张数，将自动回退为纯文字发出，避免刷屏"
+  },
+  "merge_batch_images": {
+    "description": "多段文本框竖拼成单张发送",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后，单次拆出的多张文本框会无缝竖向拼成 1 张图发送（适合 QQ 官方群聊减少重复 @，可用 /aichan 拼图 开|关 按窗口切换）"
+  },
+  "inject_galgame_prompt": {
+    "description": "向 LLM 注入提示词",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后模型自带短段节奏、[词] 强调与 <emo:情绪> 标签，零额外延迟"
+  },
+  "galgame_prompt_text": {
+    "description": "提示词",
+    "type": "text",
+    "default": "请用 Galgame 对话框的节奏回复：可以把想说的话分成 1 到 3 段，段与段之间用空行隔开，每段精炼自然、保持在 35 字左右。平时直接用自然白话输出，只有在情绪特别强烈、提到最核心的关键词时，才偶尔用 [词语] 高亮一处；请在回复末尾附上当前情绪标签 <emo:情绪>（从 平静/开心/喜爱/调皮/害羞/无语/生气/困惑/惊讶/悲伤 中选一个）。"
+  },
+  "skip_code_block": {
+    "description": "包含代码块（```）时跳过转图",
+    "type": "bool",
+    "default": true
+  },
+  "group_whitelist": {
+    "description": "生效群号白名单（留空表示全部群生效）",
+    "type": "list",
+    "default": []
+  },
+  "request_timeout_seconds": {
+    "description": "渲染请求超时时间（秒）",
+    "type": "int",
+    "default": 15
+  },
+  "sentiment_enabled": {
+    "description": "启用外部模型情绪分析",
+    "type": "bool",
+    "default": false,
+    "hint": "通常无需开启，AI 自判标签已生效；仅当回复模型不支持输出 <emo:情绪> 标签时作为兜底使用，会增加额外请求延迟"
+  },
+  "ai_base_url": {
+    "description": "API Base URL",
+    "type": "string",
+    "default": "",
+    "hint": "OpenAI 兼容接口地址，如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1",
+    "condition": {
+      "sentiment_enabled": true
+    }
+  },
+  "ai_api_key": {
+    "description": "API Key",
+    "type": "string",
+    "default": "",
+    "hint": "本地 Ollama / LM Studio 可留空",
+    "condition": {
+      "sentiment_enabled": true
+    }
+  },
+  "ai_model": {
+    "description": "模型名称",
+    "type": "string",
+    "default": "",
+    "hint": "如 deepseek-chat / qwen2.5:7b（可在群内发 /aichan 模型列表 或在 127.0.0.1:5230 网页端一键拉取刷新）",
+    "condition": {
+      "sentiment_enabled": true
+    }
+  }
+}

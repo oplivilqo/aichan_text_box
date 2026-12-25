@@ -10,6 +10,16 @@ public sealed class SkiaTextboxRenderer : IDisposable
 {
     private readonly ConcurrentDictionary<string, SKBitmap> _bitmapCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SKTypeface> _typefaceCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<(nint PrimaryHandle, string Element), SKTypeface> _fallbackLookupCache = new();
+    private readonly ConcurrentDictionary<string, SKTypeface> _ownedFallbackTypefaces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lazy<IReadOnlyList<SKTypeface>> _fallbackPool;
+    private readonly Lazy<SKTypeface?> _monoBoxTypeface;
+
+    public SkiaTextboxRenderer()
+    {
+        _fallbackPool = new Lazy<IReadOnlyList<SKTypeface>>(BuildFallbackPool);
+        _monoBoxTypeface = new Lazy<SKTypeface?>(BuildMonoBoxTypeface);
+    }
 
     public (int Width, int Height)? GetImageDimensions(string? path)
     {
@@ -19,10 +29,88 @@ public sealed class SkiaTextboxRenderer : IDisposable
 
     public byte[] RenderToPngBytes(RenderRequest request, int? maxOutputWidth = null)
     {
+        return RenderToEncodedBytes(request, "png", 95, maxOutputWidth).Bytes;
+    }
+
+    public (byte[] Bytes, string MimeType, string Extension, int Width, int Height) RenderToEncodedBytes(
+        RenderRequest request,
+        string format = "jpeg",
+        int quality = 90,
+        int? maxOutputWidth = null)
+    {
         using var surface = RenderToSurface(request, maxOutputWidth);
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Png, 95);
-        return data.ToArray();
+        var q = Math.Clamp(quality, 40, 100);
+        var norm = (format ?? "jpeg").Trim().ToLowerInvariant();
+        var (skFmt, mime, ext) = norm switch
+        {
+            "png" => (SKEncodedImageFormat.Png, "image/png", "png"),
+            "webp" => (SKEncodedImageFormat.Webp, "image/webp", "webp"),
+            _ => (SKEncodedImageFormat.Jpeg, "image/jpeg", "jpg")
+        };
+        using var data = image.Encode(skFmt, q);
+        return (data.ToArray(), mime, ext, image.Width, image.Height);
+    }
+
+    /// <summary>
+    /// 将多段 RenderRequest 渲染后无二次压缩竖向拼接成单张长图（每张之间留白缝），一次性按目标格式编码。
+    /// </summary>
+    public (byte[] Bytes, string MimeType, string Extension, int Width, int Height) RenderBatchVerticalMergedBytes(
+        IReadOnlyList<RenderRequest> requests,
+        string format = "jpeg",
+        int quality = 90,
+        int? maxOutputWidth = null,
+        int gapPx = 10)
+    {
+        if (requests.Count == 1)
+        {
+            return RenderToEncodedBytes(requests[0], format, quality, maxOutputWidth);
+        }
+
+        var gap = Math.Clamp(gapPx, 0, 48);
+        var images = new List<SKImage>(requests.Count);
+        try
+        {
+            foreach (var req in requests)
+            {
+                using var surf = RenderToSurface(req, maxOutputWidth);
+                images.Add(surf.Snapshot());
+            }
+
+            var totalW = images.Max(img => img.Width);
+            var totalH = images.Sum(img => img.Height) + gap * (images.Count - 1);
+            var info = new SKImageInfo(totalW, totalH, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var mergedSurface = SKSurface.Create(info);
+            var canvas = mergedSurface.Canvas;
+            canvas.Clear(SKColors.White);
+
+            var curY = 0;
+            foreach (var img in images)
+            {
+                var x = (totalW - img.Width) / 2;
+                canvas.DrawImage(img, x, curY);
+                curY += img.Height + gap;
+            }
+
+            using var mergedSnap = mergedSurface.Snapshot();
+            var q = Math.Clamp(quality, 40, 100);
+            var norm = (format ?? "jpeg").Trim().ToLowerInvariant();
+            var (skFmt, mime, ext) = norm switch
+            {
+                "png" => (SKEncodedImageFormat.Png, "image/png", "png"),
+                "webp" => (SKEncodedImageFormat.Webp, "image/webp", "webp"),
+                _ => (SKEncodedImageFormat.Jpeg, "image/jpeg", "jpg")
+            };
+            using var data = mergedSnap.Encode(skFmt, q);
+            return (data.ToArray(), mime, ext, mergedSnap.Width, mergedSnap.Height);
+        }
+        finally
+        {
+            foreach (var img in images)
+            {
+                img.Dispose();
+            }
+        }
     }
 
     public (byte[] Pixels, int Width, int Height) RenderToBgra32(RenderRequest request, int? maxOutputWidth = null)
@@ -455,7 +543,7 @@ public sealed class SkiaTextboxRenderer : IDisposable
         canvas.DrawBitmap(bmp, new SKRect(left, top, left + w, top + h), paint);
     }
 
-    private sealed record RichToken(string Element, bool IsEmphasis, int EmphasisGroupIndex, SKBitmap? EmojiBitmap);
+    private sealed record RichToken(string Element, bool IsEmphasis, int EmphasisGroupIndex, SKBitmap? EmojiBitmap, SKTypeface Typeface);
 
     private void DrawAutoFitRichText(SKCanvas canvas, RenderRequest request, SKRect area)
     {
@@ -470,7 +558,13 @@ public sealed class SkiaTextboxRenderer : IDisposable
         var shadowOx = style is not null && (style.ShadowOffsetX != 0 || style.ShadowOffsetY != 0) ? style.ShadowOffsetX : 3f;
         var shadowOy = style is not null && (style.ShadowOffsetX != 0 || style.ShadowOffsetY != 0) ? style.ShadowOffsetY : 3f;
 
-        var tokens = TokenizeText(request.Text, request.EmojiDirectory);
+        if (IsBoxArtText(request.Text))
+        {
+            DrawAutoFitBoxArtText(canvas, request, area, typeface, baseColor, accentColor, shadowColor, shadowOx, shadowOy);
+            return;
+        }
+
+        var tokens = TokenizeText(request.Text, request.EmojiDirectory, typeface);
         var fontSize = Math.Clamp(request.FontSize, 28f, 260f);
 
         List<List<RichToken>> lines = [];
@@ -565,12 +659,15 @@ public sealed class SkiaTextboxRenderer : IDisposable
                         useDarkOutline = false;
                     }
 
+                    p.Typeface = tok.Typeface;
                     if (useDarkOutline)
                     {
+                        accentOutlinePaint.Typeface = tok.Typeface;
                         canvas.DrawText(tok.Element, cursorX, baselineY, accentOutlinePaint);
                     }
                     else
                     {
+                        shadowPaint.Typeface = tok.Typeface;
                         canvas.DrawText(tok.Element, cursorX + shadowOx, baselineY + shadowOy, shadowPaint);
                     }
                     canvas.DrawText(tok.Element, cursorX, baselineY, p);
@@ -580,7 +677,227 @@ public sealed class SkiaTextboxRenderer : IDisposable
         }
     }
 
-    private List<RichToken> TokenizeText(string text, string? emojiDir)
+    private static bool IsBoxArtText(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || !text.Contains('\n')) return false;
+        foreach (var ch in text)
+        {
+            if (ch is >= '\u2500' and <= '\u257F') return true;
+        }
+        return false;
+    }
+
+    private static bool IsBoxDrawingElement(string element) =>
+        element.Length == 1 && element[0] is >= '\u2500' and <= '\u257F';
+
+    private static int GetMonoGridColumns(string element)
+    {
+        if (string.IsNullOrEmpty(element) || element == " ") return 1;
+        if (IsBoxDrawingElement(element)) return 1;
+        foreach (var rune in element.EnumerateRunes())
+        {
+            var cp = rune.Value;
+            // CJK Unified Ideographs, Hiragana/Katakana, Hangul, Fullwidth ASCII/Punctuation, CJK Symbols
+            if ((cp >= 0x1100 && cp <= 0x115F)
+                || (cp >= 0x2E80 && cp <= 0x303E)
+                || (cp >= 0x3041 && cp <= 0x33FF)
+                || (cp >= 0x3400 && cp <= 0x4DBF)
+                || (cp >= 0x4E00 && cp <= 0xA4CF)
+                || (cp >= 0xAC00 && cp <= 0xD7A3)
+                || (cp >= 0xF900 && cp <= 0xFAFF)
+                || (cp >= 0xFE10 && cp <= 0xFE6F)
+                || (cp >= 0xFF01 && cp <= 0xFF60)
+                || (cp >= 0xFFE0 && cp <= 0xFFE6)
+                || cp >= 0x20000)
+            {
+                return 2;
+            }
+        }
+        return 1;
+    }
+
+    /// <summary>
+    /// 多行框线字符画专用等宽网格渲染器：
+    /// 保留相对缩进并整体居中，按标准 EastAsianWidth（全角=2格 / 半角与框线=1格）严格列对齐，
+    /// 框线字符使用半角等宽字体绘制，彻底杜绝比例字体导致的空格/斜线错位。
+    /// </summary>
+    private void DrawAutoFitBoxArtText(
+        SKCanvas canvas,
+        RenderRequest request,
+        SKRect area,
+        SKTypeface primaryTypeface,
+        SKColor baseColor,
+        SKColor accentColor,
+        SKColor shadowColor,
+        float shadowOx,
+        float shadowOy)
+    {
+        var rawLines = request.Text.Replace("\r\n", "\n").Replace('\r', '\n').Trim('\n').Split('\n');
+        var minLead = int.MaxValue;
+        foreach (var l in rawLines)
+        {
+            if (string.IsNullOrWhiteSpace(l)) continue;
+            var lead = 0;
+            while (lead < l.Length && l[lead] == ' ') lead++;
+            if (lead < minLead) minLead = lead;
+        }
+        if (minLead == int.MaxValue) minLead = 0;
+
+        var dedented = string.Join("\n", rawLines.Select(l => l.Length >= minLead ? l[minLead..].TrimEnd() : l.TrimEnd()));
+        var tokens = TokenizeText(dedented, request.EmojiDirectory, primaryTypeface);
+
+        // 按显式换行分行（字符画严禁自动软折行破坏图形）
+        var lines = new List<List<RichToken>> { new() };
+        foreach (var tok in tokens)
+        {
+            if (tok.Element == "\n")
+            {
+                lines.Add([]);
+            }
+            else
+            {
+                lines[^1].Add(tok);
+            }
+        }
+
+        const float cellRatio = 0.58f;
+        const float lineHeightRatio = 1.08f;
+        const float padY = 18f;
+
+        var maxCols = Math.Max(1, lines.Max(line => line.Sum(t => t.EmojiBitmap is not null ? 2 : GetMonoGridColumns(t.Element))));
+        var maxSizeByWidth = area.Width / (maxCols * cellRatio);
+        var maxSizeByHeight = MathF.Max(1f, area.Height - padY * 2f) / (Math.Max(1, lines.Count) * lineHeightRatio);
+        var fontSize = Math.Clamp(MathF.Min(request.FontSize, MathF.Min(maxSizeByWidth, maxSizeByHeight)), 24f, 160f);
+
+        var cellW = fontSize * cellRatio;
+        var lineHeight = fontSize * lineHeightRatio;
+        var blockW = maxCols * cellW;
+        var blockH = lines.Count * lineHeight;
+
+        var startX = area.Left + MathF.Max(0f, (area.Width - blockW) / 2f);
+        var startY = area.Top + padY + MathF.Max(0f, (area.Height - padY * 2f - blockH) / 2f);
+
+        using var normalPaint = new SKPaint { Typeface = primaryTypeface, TextSize = fontSize, IsAntialias = true, Color = baseColor };
+        using var accentPaint = new SKPaint { Typeface = primaryTypeface, TextSize = fontSize, IsAntialias = true, Color = accentColor };
+        using var shadowPaint = new SKPaint { Typeface = primaryTypeface, TextSize = fontSize, IsAntialias = true, Color = shadowColor };
+        using var accentOutlinePaint = new SKPaint
+        {
+            Typeface = primaryTypeface,
+            TextSize = fontSize,
+            IsAntialias = true,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = MathF.Max(4f, fontSize * 0.055f),
+            StrokeJoin = SKStrokeJoin.Round,
+            Color = new SKColor(235, 240, 248, 235)
+        };
+        using var emojiPaint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+
+        var accentIsDark = IsDarkColor(accentColor);
+        var multiAccentColors = request.Character?.AccentColorsHex is { Count: >= 2 } acList
+            ? acList.Select(h => ParseHexColor(h, accentColor)).ToArray()
+            : null;
+        var accentStartIndex = Math.Max(0, request.AccentColorStartIndex);
+        var ascent = -normalPaint.FontMetrics.Ascent;
+        var monoBoxTf = _monoBoxTypeface.Value;
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var cursorX = startX;
+            var baselineY = startY + i * lineHeight + ascent;
+
+            foreach (var tok in lines[i])
+            {
+                if (tok.EmojiBitmap is not null)
+                {
+                    var slotW = cellW * 2f;
+                    var emojiSize = MathF.Min(slotW, fontSize * 1.02f);
+                    var emojiTop = baselineY - emojiSize * 0.85f;
+                    var ex = cursorX + (slotW - emojiSize) / 2f;
+                    canvas.DrawBitmap(tok.EmojiBitmap, new SKRect(ex, emojiTop, ex + emojiSize, emojiTop + emojiSize), emojiPaint);
+                    cursorX += slotW;
+                    continue;
+                }
+
+                var cols = GetMonoGridColumns(tok.Element);
+                var slotW2 = cols * cellW;
+                if (tok.Element == " ")
+                {
+                    cursorX += slotW2;
+                    continue;
+                }
+
+                SKPaint p;
+                bool useDarkOutline;
+                if (tok.IsEmphasis && multiAccentColors is not null)
+                {
+                    var groupIdx = Math.Max(0, tok.EmphasisGroupIndex);
+                    var altColor = multiAccentColors[(accentStartIndex + groupIdx) % multiAccentColors.Length];
+                    accentPaint.Color = altColor;
+                    p = accentPaint;
+                    useDarkOutline = IsDarkColor(altColor);
+                }
+                else if (tok.IsEmphasis)
+                {
+                    accentPaint.Color = accentColor;
+                    p = accentPaint;
+                    useDarkOutline = accentIsDark;
+                }
+                else
+                {
+                    p = normalPaint;
+                    useDarkOutline = false;
+                }
+
+                var tf = IsBoxDrawingElement(tok.Element) && monoBoxTf is not null && TypefaceCoversElement(monoBoxTf, tok.Element)
+                    ? monoBoxTf
+                    : tok.Typeface;
+                p.Typeface = tf;
+                var glyphW = p.MeasureText(tok.Element);
+
+                // 若单个字符宽度超出其网格槽（例如某些宽体符号），仅做轻微水平压缩适配槽宽，绝不互相踩踏
+                var needScaleX = glyphW > slotW2 * 1.04f && glyphW > 1f;
+                var scaleX = needScaleX ? (slotW2 / glyphW) : 1f;
+                var drawX = cursorX + (slotW2 - glyphW * scaleX) / 2f;
+
+                canvas.Save();
+                if (needScaleX)
+                {
+                    canvas.Translate(drawX, baselineY);
+                    canvas.Scale(scaleX, 1f);
+                    if (useDarkOutline)
+                    {
+                        accentOutlinePaint.Typeface = tf;
+                        canvas.DrawText(tok.Element, 0, 0, accentOutlinePaint);
+                    }
+                    else
+                    {
+                        shadowPaint.Typeface = tf;
+                        canvas.DrawText(tok.Element, shadowOx / scaleX, shadowOy, shadowPaint);
+                    }
+                    canvas.DrawText(tok.Element, 0, 0, p);
+                }
+                else
+                {
+                    if (useDarkOutline)
+                    {
+                        accentOutlinePaint.Typeface = tf;
+                        canvas.DrawText(tok.Element, drawX, baselineY, accentOutlinePaint);
+                    }
+                    else
+                    {
+                        shadowPaint.Typeface = tf;
+                        canvas.DrawText(tok.Element, drawX + shadowOx, baselineY + shadowOy, shadowPaint);
+                    }
+                    canvas.DrawText(tok.Element, drawX, baselineY, p);
+                }
+                canvas.Restore();
+
+                cursorX += slotW2;
+            }
+        }
+    }
+
+    private List<RichToken> TokenizeText(string text, string? emojiDir, SKTypeface primaryTypeface)
     {
         var list = new List<RichToken>();
         var inEmphasis = false;
@@ -604,7 +921,11 @@ public sealed class SkiaTextboxRenderer : IDisposable
                 emojiBmp = TryLoadEmojiBitmap(el, emojiDir);
             }
 
-            list.Add(new RichToken(el, inEmphasis, currentGroup, emojiBmp));
+            var resolvedTf = el == "\n" || emojiBmp is not null
+                ? primaryTypeface
+                : ResolveTypefaceForElement(primaryTypeface, el);
+
+            list.Add(new RichToken(el, inEmphasis, currentGroup, emojiBmp, resolvedTf));
 
             if (el is "】" or "」" or "]")
             {
@@ -632,7 +953,16 @@ public sealed class SkiaTextboxRenderer : IDisposable
                 continue;
             }
 
-            var w = tok.EmojiBitmap is not null ? fontSize * 1.02f + 2f : paint.MeasureText(tok.Element);
+            float w;
+            if (tok.EmojiBitmap is not null)
+            {
+                w = fontSize * 1.02f + 2f;
+            }
+            else
+            {
+                paint.Typeface = tok.Typeface;
+                w = paint.MeasureText(tok.Element);
+            }
             if (current.Count > 0 && width + w > maxWidth)
             {
                 lines.Add(current);
@@ -657,7 +987,15 @@ public sealed class SkiaTextboxRenderer : IDisposable
         var sum = 0f;
         foreach (var tok in line)
         {
-            sum += tok.EmojiBitmap is not null ? fontSize * 1.02f + 2f : paint.MeasureText(tok.Element);
+            if (tok.EmojiBitmap is not null)
+            {
+                sum += fontSize * 1.02f + 2f;
+            }
+            else
+            {
+                paint.Typeface = tok.Typeface;
+                sum += paint.MeasureText(tok.Element);
+            }
         }
         return sum;
     }
@@ -724,6 +1062,123 @@ public sealed class SkiaTextboxRenderer : IDisposable
         return SKTypeface.Default;
     }
 
+    private IReadOnlyList<SKTypeface> BuildFallbackPool()
+    {
+        // 按与思源宋体 Bold 的视觉协调度排序，覆盖颜文字常见泰文(ง/ฅ)、组合音标(•̀/•́)、数学/几何/音符/星形等 Unicode 符号
+        var candidates = new (string Family, SKFontStyle Style)[]
+        {
+            ("Microsoft YaHei UI", SKFontStyle.Bold),
+            ("Segoe UI", SKFontStyle.Bold),
+            ("Leelawadee UI", SKFontStyle.Bold),
+            ("Segoe UI Symbol", SKFontStyle.Normal),
+            ("Cambria Math", SKFontStyle.Normal),
+            ("Arial", SKFontStyle.Bold),
+            ("Yu Gothic UI", SKFontStyle.Bold),
+            ("Meiryo UI", SKFontStyle.Bold),
+            ("Nirmala UI", SKFontStyle.Bold),
+        };
+
+        var pool = new List<SKTypeface>();
+        var fm = SKFontManager.Default;
+        foreach (var (family, style) in candidates)
+        {
+            var tf = fm.MatchFamily(family, style);
+            if (tf is not null)
+            {
+                var key = $"{family}|{style.Weight}|{style.Width}|{style.Slant}";
+                _ownedFallbackTypefaces[key] = tf;
+                pool.Add(tf);
+            }
+        }
+        return pool;
+    }
+
+    private SKTypeface? BuildMonoBoxTypeface()
+    {
+        var candidates = new (string Family, SKFontStyle Style)[]
+        {
+            ("Cascadia Mono", SKFontStyle.Bold),
+            ("Consolas", SKFontStyle.Bold),
+            ("Cascadia Code", SKFontStyle.Bold),
+            ("Courier New", SKFontStyle.Bold),
+            ("Microsoft YaHei UI", SKFontStyle.Bold),
+        };
+        var fm = SKFontManager.Default;
+        foreach (var (family, style) in candidates)
+        {
+            var tf = fm.MatchFamily(family, style);
+            if (tf is not null && tf.GetGlyph('\u256D') != 0 && tf.GetGlyph('\u2571') != 0)
+            {
+                var key = $"monobox|{family}|{style.Weight}";
+                _ownedFallbackTypefaces[key] = tf;
+                return tf;
+            }
+        }
+        return null;
+    }
+
+    private static bool TypefaceCoversElement(SKTypeface tf, string element)
+    {
+        foreach (var rune in element.EnumerateRunes())
+        {
+            var cp = rune.Value;
+            // 忽略空白、控制符、变体选择符与零宽连接符
+            if (cp <= 0x20 || cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D)
+            {
+                continue;
+            }
+            if (tf.GetGlyph(cp) == 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private SKTypeface ResolveTypefaceForElement(SKTypeface primary, string element)
+    {
+        if (string.IsNullOrEmpty(element)) return primary;
+        if (TypefaceCoversElement(primary, element)) return primary;
+
+        return _fallbackLookupCache.GetOrAdd((primary.Handle, element), _ =>
+        {
+            foreach (var candidate in _fallbackPool.Value)
+            {
+                if (TypefaceCoversElement(candidate, element))
+                {
+                    return candidate;
+                }
+            }
+
+            // 动态交给 Windows DirectWrite 系统字体回退引擎查找能绘制首个缺失码点的字体
+            int missingCp = 0;
+            foreach (var rune in element.EnumerateRunes())
+            {
+                var cp = rune.Value;
+                if (cp <= 0x20 || cp == 0xFE0E || cp == 0xFE0F || cp == 0x200D) continue;
+                if (primary.GetGlyph(cp) == 0)
+                {
+                    missingCp = cp;
+                    break;
+                }
+            }
+
+            if (missingCp != 0)
+            {
+                var fm = SKFontManager.Default;
+                var matched = fm.MatchCharacter(null, SKFontStyle.Bold, null, missingCp)
+                              ?? fm.MatchCharacter(missingCp);
+                if (matched is not null)
+                {
+                    var key = $"dyn|{matched.FamilyName}|{matched.FontWeight}|{matched.Handle}";
+                    return _ownedFallbackTypefaces.GetOrAdd(key, matched);
+                }
+            }
+
+            return primary;
+        });
+    }
+
     private static SKColor ParseHexColor(string? hex, SKColor fallback)
     {
         if (string.IsNullOrWhiteSpace(hex)) return fallback;
@@ -750,5 +1205,11 @@ public sealed class SkiaTextboxRenderer : IDisposable
             tf.Dispose();
         }
         _typefaceCache.Clear();
+        _fallbackLookupCache.Clear();
+        foreach (var tf in _ownedFallbackTypefaces.Values)
+        {
+            tf.Dispose();
+        }
+        _ownedFallbackTypefaces.Clear();
     }
 }

@@ -26,8 +26,11 @@ public sealed class CommandRouter : IAppCommandRouter
         {
             "set_enabled" => HandleBool(p, "enabled", v => _controller.SetGlobalEnabled(v), "总开关"),
             "set_sentiment" => HandleBool(p, "enabled", v => _controller.SetSentimentMatching(v), "AI 情绪判断"),
+            "configure_ai" => HandleConfigureAi(p),
+            "configure_compression" => HandleConfigureCompression(p),
             "set_bg_rotation" => HandleBool(p, "enabled", v => _controller.SetBackgroundRotation(v), "背景轮换"),
             "set_expr_rotation" => HandleBool(p, "enabled", v => _controller.SetExpressionRotation(v), "表情轮换"),
+            "set_merge_batch" => HandleBool(p, "enabled", v => _controller.SetMergeBatchImages(v), "多段拼图"),
             "set_background" => HandleSetBackground(p),
             "set_character" => HandleSetCharacter(p),
             "set_expression" => HandleSetExpression(p),
@@ -96,6 +99,41 @@ public sealed class CommandRouter : IAppCommandRouter
         return _controller.SelectExpression(idx)
             ? new PluginCommandResult(true, $"已切换表情索引为 {idx}", new { index = idx })
             : new PluginCommandResult(false, $"表情索引超出范围: {idx}");
+    }
+
+    private PluginCommandResult HandleConfigureAi(Dictionary<string, JsonElement>? p)
+    {
+        TryGetString(p, "base_url", out var baseUrl);
+        TryGetString(p, "api_key", out var apiKey);
+        TryGetString(p, "model", out var model);
+        bool? enabled = TryGetBool(p, "enabled", out var en) ? en : null;
+
+        _controller.ConfigureAiSentiment(baseUrl, apiKey, model, enabled);
+        var s = _controller.Settings;
+        return new PluginCommandResult(true, "AI 情绪配置已更新", new
+        {
+            enabled = s.SentimentMatchingEnabled,
+            base_url = s.Ai.BaseUrl,
+            model = s.Ai.Model
+        });
+    }
+
+    private PluginCommandResult HandleConfigureCompression(Dictionary<string, JsonElement>? p)
+    {
+        TryGetString(p, "format", out var format);
+        int? quality = TryGetInt(p, "quality", out var q) ? q : null;
+        int? width = TryGetInt(p, "width", out var w) ? w : null;
+
+        _controller.ConfigureCompression(format, quality, width);
+        var s = _controller.Settings;
+        var height = Math.Max(1, (int)Math.Round(s.OutputWidth * 854.0 / 2560.0));
+        return new PluginCommandResult(true, $"输出设置已更新：{s.OutputFormat.ToUpperInvariant()} q={s.OutputQuality} ({s.OutputWidth}x{height})", new
+        {
+            format = s.OutputFormat,
+            quality = s.OutputQuality,
+            width = s.OutputWidth,
+            height
+        });
     }
 
     private PluginCommandResult HandleGetStatus()

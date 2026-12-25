@@ -12,7 +12,21 @@ public sealed class AppController
     private readonly StyleRepository _styleRepository;
     private readonly ISentimentAnalyzer _sentimentAnalyzer;
     private readonly Random _random;
+    private readonly Dictionary<string, Queue<int>> _emotionDecks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _lastPickedIndex = new(StringComparer.OrdinalIgnoreCase);
     private int _accentColorCursor;
+
+    /// <summary>
+    /// 10 情绪体系下，当尚未扩充到 56 差分的旧角色收到新增 3 情绪（调皮/害羞/生气）时的语义回退顺序。
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string[]> EmotionFallbacks =
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["调皮"] = ["开心", "喜爱", "平静"],
+            ["害羞"] = ["喜爱", "开心", "惊讶"],
+            ["生气"] = ["无语", "困惑", "平静"],
+            ["委屈"] = ["悲伤", "困惑", "平静"],
+        };
 
     public int AccentColorCursor => _accentColorCursor;
 
@@ -138,6 +152,43 @@ public sealed class AppController
         NotifyStateChanged();
     }
 
+    /// <summary>
+    /// 供 Bot / 插件及插件配置界面一键写入 AI 情绪分析配置并按需开启（无桌面首次警告拦截）
+    /// </summary>
+    public void ConfigureAiSentiment(string? baseUrl = null, string? apiKey = null, string? model = null, bool? enabled = null)
+    {
+        if (baseUrl is not null) Settings.Ai.BaseUrl = baseUrl.Trim();
+        if (apiKey is not null) Settings.Ai.ApiKey = apiKey.Trim();
+        if (model is not null) Settings.Ai.Model = model.Trim();
+        if (enabled.HasValue) Settings.SentimentMatchingEnabled = enabled.Value;
+        NotifyStateChanged();
+    }
+
+    /// <summary>
+    /// 统一配置输出格式、压缩画质 q（40~100）与等比分辨率宽度（640~2560，长宽比固定）
+    /// </summary>
+    public void ConfigureCompression(string? format = null, int? quality = null, int? outputWidth = null)
+    {
+        if (!string.IsNullOrWhiteSpace(format))
+        {
+            var norm = format.Trim().ToLowerInvariant();
+            if (norm is "jpg") norm = "jpeg";
+            if (norm is "jpeg" or "webp" or "png")
+            {
+                Settings.OutputFormat = norm;
+            }
+        }
+        if (quality.HasValue)
+        {
+            Settings.OutputQuality = Math.Clamp(quality.Value, 40, 100);
+        }
+        if (outputWidth.HasValue)
+        {
+            Settings.OutputWidth = Math.Clamp(outputWidth.Value, 640, 2560);
+        }
+        NotifyStateChanged();
+    }
+
     public void SetBackgroundRotation(bool enabled)
     {
         Settings.BackgroundRotationEnabled = enabled;
@@ -147,6 +198,12 @@ public sealed class AppController
     public void SetExpressionRotation(bool enabled)
     {
         Settings.ExpressionRotationEnabled = enabled;
+        NotifyStateChanged();
+    }
+
+    public void SetMergeBatchImages(bool enabled)
+    {
+        Settings.MergeBatchImages = enabled;
         NotifyStateChanged();
     }
 
@@ -297,12 +354,10 @@ public sealed class AppController
                 var sentiment = await _sentimentAnalyzer.AnalyzeAsync(text, availableEmotions, Settings.Ai, ct);
                 if (sentiment.Success && sentiment.Emotion is not null)
                 {
-                    var matched = character.Expressions
-                        .Where(e => string.Equals(e.EmotionTag, sentiment.Emotion, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-                    if (matched.Count > 0)
+                    var picked = PickExpressionByEmotion(character, sentiment.Emotion);
+                    if (picked is not null)
                     {
-                        expression = matched[_random.Next(matched.Count)];
+                        expression = picked;
                         Settings.SelectedExpressionIndex = character.Expressions.IndexOf(expression);
                         note = $"情绪匹配: {sentiment.Emotion}";
                     }
@@ -317,7 +372,8 @@ public sealed class AppController
                 var pool = GetFilteredExpressions();
                 if (pool.Count > 0)
                 {
-                    expression = pool[_random.Next(pool.Count)];
+                    var deckKey = $"{character.Id}::pool::{Settings.SelectedEmotionFilter ?? "*"}";
+                    expression = PickFromShuffleDeck(deckKey, pool);
                     Settings.SelectedExpressionIndex = character.Expressions.IndexOf(expression);
                 }
             }
@@ -335,6 +391,83 @@ public sealed class AppController
 
         NotifyStateChanged();
         return (CreateRenderRequest(character, expression, bgPath, text, pastedImageBytes, accentStartIdx), note);
+    }
+
+    /// <summary>
+    /// 按情绪标签从角色对应差分池中执行“洗牌袋不连撞随机轮换”（支持 10 情绪；旧 7 情绪角色自动语义回退）。
+    /// </summary>
+    public ExpressionEntry? PickExpressionByEmotion(CharacterProfile ch, string emotion)
+    {
+        var target = emotion.Trim();
+        if (string.IsNullOrEmpty(target) || ch.Expressions.Count == 0) return null;
+
+        List<ExpressionEntry> FindMatches(string tag) =>
+            ch.Expressions
+                .Where(e => !string.IsNullOrWhiteSpace(e.EmotionTag)
+                            && (string.Equals(e.EmotionTag, tag, StringComparison.OrdinalIgnoreCase)
+                                || e.EmotionTag.Contains(tag, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+        var resolvedTag = target;
+        var matches = FindMatches(target);
+        if (matches.Count == 0 && EmotionFallbacks.TryGetValue(target, out var fallbacks))
+        {
+            foreach (var fb in fallbacks)
+            {
+                matches = FindMatches(fb);
+                if (matches.Count > 0)
+                {
+                    resolvedTag = fb;
+                    break;
+                }
+            }
+        }
+
+        if (matches.Count == 0) return null;
+        return PickFromShuffleDeck($"{ch.Id}::emo::{resolvedTag}", matches);
+    }
+
+    private ExpressionEntry PickFromShuffleDeck(string deckKey, IReadOnlyList<ExpressionEntry> pool)
+    {
+        if (pool.Count == 1) return pool[0];
+
+        var validIndices = pool.Select(e => e.Index).ToHashSet();
+        if (!_emotionDecks.TryGetValue(deckKey, out var queue))
+        {
+            queue = new Queue<int>();
+            _emotionDecks[deckKey] = queue;
+        }
+
+        while (queue.Count > 0 && !validIndices.Contains(queue.Peek()))
+        {
+            queue.Dequeue();
+        }
+
+        if (queue.Count == 0)
+        {
+            var shuffled = pool.Select(e => e.Index).ToList();
+            for (var i = shuffled.Count - 1; i > 0; i--)
+            {
+                var j = _random.Next(i + 1);
+                (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+            }
+
+            // 防止新一轮的第一张和上一轮的最后一张连续撞脸
+            if (_lastPickedIndex.TryGetValue(deckKey, out var lastIdx) && shuffled[0] == lastIdx && shuffled.Count > 1)
+            {
+                var swapIdx = _random.Next(1, shuffled.Count);
+                (shuffled[0], shuffled[swapIdx]) = (shuffled[swapIdx], shuffled[0]);
+            }
+
+            foreach (var idx in shuffled)
+            {
+                queue.Enqueue(idx);
+            }
+        }
+
+        var chosenIdx = queue.Dequeue();
+        _lastPickedIndex[deckKey] = chosenIdx;
+        return pool.First(e => e.Index == chosenIdx);
     }
 
     private static int CountEmphasisSpans(string? text)
