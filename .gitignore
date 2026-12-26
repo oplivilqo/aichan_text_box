@@ -1,5 +1,5 @@
-**/bin/
-**/obj/
+src-dotnet/**/bin/
+src-dotnet/**/obj/
 .vs/
 .vscode/
 config/v3_settings.json
