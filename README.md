@@ -126,20 +126,14 @@
 ---
 
 <details>
-<summary>开发者指南：从源码编译与一键打包绿色发行版（仅开发者需要 .NET 9 SDK）</summary>
+<summary>开发者指南：从源码编译（仅开发者需要 .NET 9 SDK）</summary>
 
 ```powershell
 # 1. 编译全解决方案（需安装 .NET 9 SDK）
 dotnet build src-dotnet\ManosabaTextBox.sln -c Release
 
-# 2. 运行全部 16 项单元测试
-dotnet test src-dotnet\ManosabaTextBox.sln --no-build
-
-# 3. 生成带猫猫头图标的无黑框快捷方式
+# 2. 生成带猫猫头图标的无黑框快捷方式
 powershell -ExecutionPolicy Bypass -File tools\创建快捷方式.ps1
-
-# 4. 一键打包免装 .NET 的单文件绿色发行版（输出至 release/）
-.\build_release.ps1
 ```
 
 </details>
