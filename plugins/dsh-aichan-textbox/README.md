@@ -6,7 +6,7 @@
 
 ## 核心特性
 - **通吃所有 DSH QQ 聊天插件**：通过解耦的本地出图 CLI（`bin/render-cli.mjs`）+ 本地渲染服务，输出高清 JPG 本地路径，由你已安装的任意 QQ 插件直接发图。
-- **DSH 内置可视化设置面板（与 AstrBot 插件一致）**：右上角可拖拽猫猫头悬浮按钮，点开即可调整总开关、8 位 AI 娘、35 张背景与轮换、表情轮换、**多段拼图**、跳过代码块、输出格式/画质 `q`/等比分辨率、单段字数与气泡上限、多行提示词及折叠式备用外部情绪分析。
+- **DSH 原生插件设置页（与 AstrBot 插件一致）**：打开 DSH 左侧「插件」→ 点进 `dsh-aichan-textbox` 即可直接内嵌配置总开关、8 位 AI 娘、35 张背景与轮换、表情轮换、**多段拼图**、跳过代码块、输出格式/画质 `q`/等比分辨率、单段字数与气泡上限、多行提示词及折叠式备用外部情绪分析；右上角悬浮小图标**默认关闭**，可在插件设置中按需开启。
 - **零延迟 10 情绪洗牌袋**：支持 `平静/开心/喜爱/调皮/害羞/无语/生气/困惑/惊讶/悲伤` 10 情绪不连撞随机轮换，自动静默拉起 `AiChan.Server.exe --no-browser`。
 
 ---
@@ -23,7 +23,7 @@
 2. **下载项目（免装 .NET 优先）**：优先从 `https://github.com/oplivilqo/aichan_text_box/releases` 下载最新的 `win-x64` 绿色发行版 `.zip` 并解压到本地目录（例如 `~/aichan_text_box`，内置单文件 `AiChan.Server.exe`，无需安装 .NET 9 SDK）；若 Releases 暂无压缩包，则克隆 `https://github.com/oplivilqo/aichan_text_box.git` 并用 `dotnet build src-dotnet/src/Manosaba.Server/Manosaba.Server.csproj -c Release` 编译服务端。
 3. **挂载 DSH 插件**：将目录内的 `plugins/dsh-aichan-textbox` 挂载到我当前 DSH profile 的 `node_modules/dsh-aichan-textbox`（目录联接或 `dsh plugin add link:...`），并把 `"dsh-aichan-textbox"` 加入 `package.json` 的 `dsh.profile.bundles`。
 4. **端到端自检**：运行 `node "<插件目录>/bin/render-cli.mjs" --text "你好，安装成功啦！" --emotion "开心"`，确认返回 `ok: true` 且生成了本地 JPG 图片文件。
-5. 全部完成后告诉我重启 DSH，并告诉我怎么点右上角猫猫头按钮打开设置面板、怎么在 QQ 聊天里触发你用文本框图片回复我。
+5. 全部完成后告诉我重启 DSH，并告诉我怎么在 DSH「插件 → dsh-aichan-textbox」设置页里调整参数、以及怎么在 QQ 聊天里触发你用文本框图片回复我。
 ```
 
 ---
@@ -32,4 +32,4 @@
 ```bash
 dsh plugin --profile desktop add link:"<你的仓库路径>/plugins/dsh-aichan-textbox"
 ```
-重启 DSH 后，点击右上角猫猫头悬浮按钮即可打开设置面板，点击「复制 QQ 对话出图指令」发给 DeepSeek 或贴进人设即可开始使用。
+重启 DSH 后，打开左侧 **「插件」→ 点进 `dsh-aichan-textbox`** 即可直接看到原生内嵌设置页（右上角悬浮小图标默认关闭，也可在设置页中按需开启）；点击「复制 QQ 对话出图指令」发给 DeepSeek 或贴进人设即可开始使用。

@@ -14,6 +14,7 @@ const DEFAULT_PROMPT =
 
 export const DEFAULT_CONFIG = {
   enabled: true,
+  showFab: false,
   serverUrl: 'http://127.0.0.1:5230',
   autoStartServer: true,
   serverExePath: '',

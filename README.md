@@ -106,7 +106,7 @@
   ```bash
   dsh plugin --profile desktop add link:"<解压目录>/plugins/dsh-aichan-textbox"
   ```
-  重启 DSH 后，点击右上角可拖拽的猫猫头悬浮按钮即可打开设置面板（与 AstrBot 配置项一致）。
+  重启 DSH 后，在左侧 **「插件」→ 点进 `dsh-aichan-textbox`** 即可直接配置全部参数（与 AstrBot 配置项一致；悬浮小图标默认关闭，可在设置页按需开启）。
 - **萌新一键安装**：直接复制 [plugins/dsh-aichan-textbox/README.md](plugins/dsh-aichan-textbox/README.md) 里的一键提示词发给 DSH 里的 DeepSeek，它会自动帮你下载绿色版并挂载配置好。
 
 ---

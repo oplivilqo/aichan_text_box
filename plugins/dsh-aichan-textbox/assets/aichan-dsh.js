@@ -6,6 +6,7 @@
 
   let cfg = {
     enabled: true,
+    showFab: false,
     character: 'deepseek',
     backgroundNumber: 1,
     bgRotation: true,
@@ -34,9 +35,10 @@
       position: fixed; z-index: 99990; width: 42px; height: 42px; border-radius: 50%;
       border: 2px solid rgba(234, 126, 168, 0.55); background: #181a26;
       box-shadow: 0 4px 16px rgba(0,0,0,0.45); cursor: pointer; padding: 0;
-      display: flex; align-items: center; justify-content: center; user-select: none;
+      display: none; align-items: center; justify-content: center; user-select: none;
       transition: transform .15s, border-color .15s, box-shadow .15s;
     }
+    #aichan-dsh-fab.visible { display: flex; }
     #aichan-dsh-fab:hover { transform: scale(1.08); border-color: #ea7ea8; }
     #aichan-dsh-fab.active { border-color: #ea7ea8; box-shadow: 0 0 14px rgba(234, 126, 168, 0.65); }
     #aichan-dsh-fab img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; pointer-events: none; }
@@ -92,7 +94,10 @@
   panel.innerHTML = `
     <h3>
       <span>AI-Chan TextBox · DSH 设置</span>
-      <label class="chk"><input type="checkbox" id="ac-enabled" /> 启用出图</label>
+      <span style="display:inline-flex;gap:10px;align-items:center;">
+        <label class="chk"><input type="checkbox" id="ac-show-fab" /> 悬浮图标</label>
+        <label class="chk"><input type="checkbox" id="ac-enabled" /> 启用出图</label>
+      </span>
     </h3>
     <div class="notice">
       <b>前置说明：</b>本插件为<b>附加功能插件</b>，仅负责渲染 Galgame 文本框图片，必须搭配任意 DSH QQ 聊天插件（如 <code>dsh-qq</code> / <code>dsh-napcat-bridge</code> / <code>dsh-channel-qq</code> 等）发图使用。
@@ -226,9 +231,20 @@
     } catch {}
   }
 
+  function applyFabVisibility() {
+    const show = !!cfg.showFab
+    fab.classList.toggle('visible', show)
+    if (!show && panelOpen) {
+      panelOpen = false
+      panel.classList.remove('open')
+    }
+  }
+
   function syncUi() {
     fab.classList.toggle('active', !!cfg.enabled)
+    applyFabVisibility()
     panel.querySelector('#ac-enabled').checked = !!cfg.enabled
+    panel.querySelector('#ac-show-fab').checked = !!cfg.showFab
     panel.querySelector('#ac-bg-rot').checked = !!cfg.bgRotation
     panel.querySelector('#ac-expr-rot').checked = !!cfg.exprRotation
     panel.querySelector('#ac-merge').checked = !!cfg.mergeBatch
@@ -274,6 +290,10 @@
   }
 
   panel.querySelector('#ac-enabled').addEventListener('change', (e) => saveCfg({ enabled: e.target.checked }))
+  panel.querySelector('#ac-show-fab').addEventListener('change', (e) => {
+    saveCfg({ showFab: e.target.checked })
+    applyFabVisibility()
+  })
   panel.querySelector('#ac-char').addEventListener('change', (e) => saveCfg({ character: e.target.value }))
   panel.querySelector('#ac-bg').addEventListener('change', (e) => saveCfg({ backgroundNumber: +e.target.value }))
   panel.querySelector('#ac-bg-rot').addEventListener('change', (e) => saveCfg({ bgRotation: e.target.checked }))
@@ -344,6 +364,20 @@
       }
     } catch (err) {
       panel.querySelector('#ac-status').textContent = '渲染失败: ' + err
+    }
+  })
+
+  window.__DSH_AICHAN_APPLY_CONFIG__ = function (nextCfg) {
+    if (!nextCfg || typeof nextCfg !== 'object') return
+    Object.assign(cfg, nextCfg)
+    syncUi()
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+      panelOpen = !panelOpen
+      panel.classList.toggle('open', panelOpen)
+      if (panelOpen) loadStatus()
     }
   })
 
