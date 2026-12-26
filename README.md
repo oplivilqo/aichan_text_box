@@ -63,6 +63,25 @@
 
 ---
 
+---
+
+## 交流群与自定义角色分享
+
+<div align="center">
+
+欢迎加入 **AI-Chan TextBox 官方 QQ 交流群**：
+
+<img src="https://count.getloli.com/@aichan-qq?theme=booru-jaypee&num=1132982619&padding=10&offset=0&align=top&scale=1&pixelated=1&darkmode=0" alt="QQ 交流群：1132982619" />
+
+
+</div>
+
+> 💡 **提问小贴士**：部署遇到问题时，建议先对照本页 README 或直接把部署提示词发给 AI 排查；若仍有疑问，带上**报错截图 / 日志**在群里发问，大家能更快帮你定位解决～
+
+
+
+
+
 ## 快速上手（免装 .NET，解压即用）
 
 > **第一步（所有用户通用）**：前往 **[GitHub Releases](https://github.com/oplivilqo/aichan_text_box/releases)** 下载最新版 `AI-Chan-TextBox-*-win-x64.zip` 绿色压缩包并解压到任意目录（内置自包含单文件 `AI-Chan TextBox.exe`、`AiChan.Server.exe` 以及全部 `assets/` 与 `plugins/`，**无需安装 .NET 9 SDK**）。
