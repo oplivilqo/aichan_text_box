@@ -158,15 +158,12 @@ aichan_text_box/
 │   ├── dsh-aichan-textbox/             # DeepSeek Harness (DSH) QQ 聊天附加插件与设置面板
 │   ├── aichan-textbox/                 # Antigravity MCP App 插件（内联无边框查看器）
 │   └── README.md                       # 通用 REST API 接入文档
-├── src-dotnet/
-│   ├── src/Manosaba.Core/              # 零依赖核心引擎（洗牌袋轮换、智能分句、配置、指令路由）
-│   ├── src/Manosaba.Rendering/         # SkiaSharp 渲染器（多色名字框、多级字体回退、竖向拼图）
-│   ├── src/Manosaba.Platform.Windows/  # Win32 热键、CF_HDROP 真 JPG 粘贴、Win+V 零延迟清理
-│   ├── src/Manosaba.App/               # Avalonia 桌面端 GUI 与 60fps 角色自定义编辑器
-│   ├── src/Manosaba.Server/            # 原生无黑框本地 HTTP 服务端与内嵌网页控制台
-│   └── tests/Manosaba.Core.Tests/      # 16 项自动化单元测试
-├── tools/创建快捷方式.ps1              # 一键生成带猫猫头高清图标的无黑框快捷方式
-└── build_release.ps1                   # 一键打包 win-x64 自包含绿色发行版
+└──  src-dotnet/
+    ├── src/Manosaba.Core/              # 零依赖核心引擎（洗牌袋轮换、智能分句、配置、指令路由）
+    ├── src/Manosaba.Rendering/         # SkiaSharp 渲染器（多色名字框、多级字体回退、竖向拼图）
+    ├── src/Manosaba.Platform.Windows/  # Win32 热键、CF_HDROP 真 JPG 粘贴、Win+V 零延迟清理
+    ├── src/Manosaba.App/               # Avalonia 桌面端 GUI 与 60fps 角色自定义编辑器
+    └──  src/Manosaba.Server/            # 原生无黑框本地 HTTP 服务端与内嵌网页控制台
 ```
 
 ---
