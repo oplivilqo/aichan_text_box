@@ -28,7 +28,7 @@
 
 ## 核心亮点
 
-- **8 位 AI 娘全员定制 + 10 情绪 × 56 差分**：
+- **7 位 AI 娘全员定制 + 10 情绪 × 56 差分**：
   - 覆盖 10 种细腻情绪阶梯：高频 8 张（`开心` / `喜爱`）、中频 6 张（`平静` / `调皮` / `害羞` / `无语`）、低频 4 张（`生气` / `困惑` / `惊讶` / `悲伤`）。
   - 所有立绘预烘焙为画布原生 `780 × 854` 透明 WebP，零重采样画质损耗；7 位主流 AI 娘（除豆包外）均已全员实装完整 56 差分。
 - **0ms 本地智能分句 + 多段竖向拼图**：
@@ -43,7 +43,7 @@
 
 ---
 
-## 8 位 AI 娘一览
+## 7 位 AI 娘一览
 
 <div align="center">
 <img src="docs/previews/showcase_more.jpg" alt="Chat GPT / 千问 / GLM / 豆包（原创默认框）" width="100%" />
@@ -58,7 +58,6 @@
 | `kimi` | Kimi | 三角棱镜 + 月相星空框 | 天青 `#38BDF8`（名字 `imi` 四色渐变） | **56 张（10 情绪）** |
 | `qwen` | 千问 | 国风八角窗格 + 云纹框 | 典雅紫 `#7C5CFF` | **56 张（10 情绪）** |
 | `glm` | GLM | 黑笔记本徽章 + 极简暗框 | 纯黑 `#111111` + 居中银白描边 | **56 张（10 情绪）** |
-| `doubao` | 豆包 | 全新原创通用默认菱形/星芒框 | 绯红 `#DC2626` | 1 张（新角色默认模板） |
 
 > 💡 原图高清三视图与无损立绘素材包存放在本仓库的 **`素材`** 分支（Git LFS）。
 
@@ -112,14 +111,7 @@
 
 ---
 
-### 方式三：Antigravity 插件（MCP App 内联直接出图）
-
-1. 将 `plugins/aichan-textbox` 作为实目录复制到 `%USERPROFILE%\.gemini\config\plugins\aichan-textbox\`（不要用符号链接）。
-2. 在 Antigravity 插件管理器中启用 `AI-Chan TextBox`，即可通过官方 `@modelcontextprotocol/ext-apps` 在对话流中直接内联渲染无边框高清文本框。
-
----
-
-### 方式四：人类桌面端 GUI（QQ / 微信快捷键发图）
+### 方式三：人类桌面端 GUI（QQ / 微信快捷键发图）
 
 1. 直接双击解压目录里的 **`AI-Chan TextBox.exe`** 打开桌面端（或双击 **`AiChan.Server.exe`** 静默启动服务并自动打开网页控制台 `http://127.0.0.1:5230/`）。
 2. 在 QQ / 微信输入框打字后按 **`Ctrl + E`**，自动剪切文字 → 渲染真 JPG → 粘贴发送并清理 `Win+V` 剪贴板记录。
@@ -127,7 +119,7 @@
 
 ---
 
-### 方式五：第三方工具通用 REST API（NoneBot / Koishi 等）
+### 方式四：第三方工具通用 REST API（NoneBot / Koishi 等）
 
 启动 `AiChan.Server.exe`（默认监听 `http://127.0.0.1:5230`）后可直接调用 `/api/health`、`/api/status`、`/api/render`、`/api/render_batch`（支持 `merge_vertical` 竖拼）、`/api/command`，详见 [plugins/README.md](plugins/README.md)。
 
